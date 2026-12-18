@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const one = selector => document.querySelector(selector);
 const paths = {
+    play:'M7 4 20 12 7 20Z',stop:'M5 5h14v14H5z',
     home:'M3 10 12 3l9 7v10H15v-6H9v6H3z',
     grow:'M12 21v-8C4 13 3 9 3 5c6 0 9 3 9 8 0-7 4-10 10-10 0 6-3 10-10 10M6 21h12',
     me:'M17 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0M3 21c1-9 17-9 18 0',
@@ -167,33 +168,51 @@ function routineEntries(item,day=selectedDate){
 function schedule(item){
     return item.daily?'每天'+(item.time?' '+item.time:''):'按需记录';
 }
-function routineRow(item,manage=false){
+// A row contains two sibling targets. Statistics never dispatch recording actions.
+function recordRow(k,caption,detail,action,timer=null){
+    const routine=routines.has(k);
+    const symbol=timer?'stop':action==='开始'?'play':action==='修改'?'edit':'plus';
+    const value=timer?`<span data-timer="${timer}"></span>`:caption;
+    return `<div class="record-row ${routine?'custom-row':k}${timer?' timing':''}">
+        <button class="record-info" data-stats="${k}" aria-label="查看${label[k]}统计，${timer?'计时中':caption}，${detail}">
+            ${picture(k)}<span class="record-copy">
+                <span class="record-heading"><b>${label[k]}</b><i aria-hidden="true">›</i></span>
+                <span class="record-caption">${value}</span>
+                ${detail?`<small>${detail}</small>`:''}
+            </span>
+        </button>
+        <button class="record-action" data-k="${k}" aria-label="${action}${label[k]}">${icon(symbol)}${action}</button>
+    </div>`;
+}
+function routineRow(item){
     const entries=routineEntries(item);
-    const latest=entries[0];
-    const state=latest?(item.daily?'已完成':'已记 '+entries.length+' 次')+' · '+hm(latest.at):schedule(item);
-    const caption=manage?schedule(item)+(cards.includes(item.id)?' · 已放到首页卡片':''):state;
-    return `<div class="routine-row"><button data-config="${item.id}">${picture(item.symbol)}<span><b>${label[item.id]}</b><small>${caption}</small></span></button>
-        ${manage?`<button data-config="${item.id}">编辑 ›</button>`:`<button data-log="${item.id}" class="${latest&&item.daily?'logged':''}">${latest&&item.daily?'✓ 已记':selectedDate===dayAt(0)?'记一次':'补记'}</button>`}</div>`;
+    const done=item.daily&&entries.length>0;
+    const caption=entries.length?(done?'已完成':'已记 '+entries.length+' 次')+' · '+hm(entries[0].at):schedule(item);
+    return recordRow(item.id,caption,'',done?'修改':selectedDate===dayAt(0)?'记一次':'补记');
 }
 function renderRoutines(){
     const unpinned=[...routines.values()].filter(item=>!cards.includes(item.id));
-    $('routines').innerHTML=unpinned.map(item=>routineRow(item)).join('');
+    $('routines').innerHTML=unpinned.map(routineRow).join('');
     $('routines').hidden=!unpinned.length;
 }
-function handleRoutine(e){
-    const btn=e.target.closest('button');
-    if(btn?.dataset.config)editRoutine(routines.get(btn.dataset.config));
-    if(btn?.dataset.log)logRoutine(routines.get(btn.dataset.log));
+function routineSettingsRow(item){
+    const caption=schedule(item)+(cards.includes(item.id)?' · 常用':'');
+    return `<div class="routine-row"><button data-config="${item.id}">${picture(item.symbol)}
+        <span><b>${label[item.id]}</b><small>${caption}</small></span></button>
+        <button data-config="${item.id}">编辑 ›</button></div>`;
 }
-$('routines').onclick=handleRoutine;
+
 function manageRoutines(){
     sheet('自定义',`<button class="save" id="newRoutine">＋ 新建事项</button>
         <h3 class="routine-title">我的事项</h3>
-        <div id="myRoutines" class="routine-list">${[...routines.values()].map(item=>routineRow(item,true)).join('')||'<p class="hint">还没有自定义事项</p>'}</div>
-        <button id="sortCards" class="routine-link">${icon('edit')}首页卡片与排序 <span>${cards.length} / 6　›</span></button>
-        <p class="hint">事项可以放到大卡片，也可以保留在下方列表。演示修改刷新后还原。</p>`);
+        <div id="myRoutines" class="routine-list">${[...routines.values()].map(routineSettingsRow).join('')||'<p class="hint">还没有自定义事项</p>'}</div>
+        <button id="sortCards" class="routine-link">${icon('edit')}常用记录与排序 <span>${cards.length} / 6　›</span></button>
+        <p class="hint">常用记录显示在上方，其他自建事项留在下方。演示修改刷新后还原。</p>`);
     $('newRoutine').onclick=()=>editRoutine();
-    $('myRoutines').onclick=handleRoutine;
+    $('myRoutines').onclick=e=>{
+        const button=e.target.closest('[data-config]');
+        if(button)editRoutine(routines.get(button.dataset.config));
+    };
     $('sortCards').onclick=customize;
 }
 function editRoutine(item){
@@ -205,8 +224,8 @@ function editRoutine(item){
         <div class="routine-frequency"><label><input name="repeat" type="radio" value="daily" ${item?.daily!==false?'checked':''}>每天一次</label><label><input name="repeat" type="radio" value="any" ${item?.daily===false?'checked':''}>按需记录</label></div>
         <div id="routineSchedule"><label class="routine-option">计划时间（可选）<input type="time" id="routineTime" value="${item?.time||''}"></label>
         <p class="hint">计划时间仅在页面展示，不发送通知。完成时另记实际时间。</p></div>
-        <label class="routine-option">放到首页大卡片<input id="routinePin" type="checkbox" ${pinned?'checked':''} ${full?'disabled':''}></label>
-        ${full?'<p class="hint">6 个卡位已满，可先在「首页卡片与排序」移出一张。</p>':''}
+        <label class="routine-option">放到常用记录区<input id="routinePin" type="checkbox" ${pinned?'checked':''} ${full?'disabled':''}></label>
+        ${full?'<p class="hint">常用记录已满，可先在「常用记录与排序」移出一项。</p>':''}
         <button class="save">${item?'保存修改':'创建事项'}</button>
         ${item?'<button type="button" id="retireRoutine">停用事项</button>':''}
     </form>`);
@@ -227,7 +246,7 @@ function editRoutine(item){
         if(!$('routinePin').checked&&pinned)unpin(id);
         closeSheet();renderHistory();
         if(!timeline&&$('recordsView').classList.contains('active')){
-            const target=one(`[data-log="${id}"]`)||one(`[data-k="${id}"]`);
+            const target=one(`[data-k="${id}"]`);
             target?.scrollIntoView({block:'nearest'});
         }
         showToast(item?'已更新事项，历史记录保留原名称':'已创建事项');
@@ -288,7 +307,7 @@ $('more').onclick=one('.add-record').onclick=routineMenu;
 function customize(){
     const draft=[...cards];
     function draw(){
-        sheet('首页卡片',`<p class="hint">最多 6 张，按从左到右的顺序排列</p>
+        sheet('常用记录',`<p class="hint">最多 6 项，按从上到下的顺序排列</p>
             ${draft.map((k,i)=>`<div class="sort">${picture(k)}${label[k]}
             <button aria-label="上移${label[k]}" ${i?'':'disabled'}>↑</button>
             <button aria-label="下移${label[k]}" ${i===draft.length-1?'disabled':''}>↓</button>
@@ -301,7 +320,7 @@ function customize(){
             down.onclick=()=>{draft.splice(i+1,0,...draft.splice(i,1));draw();};
             remove.onclick=()=>{draft.splice(i,1);draw();};
         });
-        document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{if(draft.length>=6)return showToast('请先移出一张卡片');draft.push(b.dataset.add);draw();});
+        document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{if(draft.length>=6)return showToast('请先移出一项');draft.push(b.dataset.add);draw();});
         $('applyCards').onclick=()=>{cards=draft;closeSheet();renderHistory();};
     }
     draw();
@@ -445,33 +464,33 @@ window.updatePreviewCards=rows=>{
     const live=timed.filter(k=>running(k)&&(timeline||!today||!cards.includes(k)));
     $('live').innerHTML=live.map(k=>`<button data-k="${k}">结束${label[k]} <span data-timer="${running(k)}"></span></button>`).join('');
     $('tiles').innerHTML=cards.map(k=>{
-        if(routines.has(k)){
-            const item=routines.get(k),logs=routineEntries(item);
-            return `<button class="tile routine-tile" data-k="${k}"><span class="name">${picture(k)}${label[k]}</span>
-                <strong>${logs.length?hm(logs[0].at):item.time||'未记录'}</strong>
-                <small>${logs.length?'上次完成':item.time?'计划时间':'点击记录'}</small>
-                <span class="sum">${item.daily?(logs.length?'✓ 已完成':'待记录'):logs.length+' 次'}</span></button>`;
-        }
+        if(routines.has(k))return routineRow(routines.get(k));
         const list=rows.filter(x=>matches(k,x.record));
         const last=(today?records:list.map(x=>x.record)).filter(r=>matches(k,r)&&Date.parse(r.at)<=Date.now()).sort((a,b)=>b.at.localeCompare(a.at))[0];
         const timer=today&&running(k);
         const minutes=last?Math.max(0,Math.floor((Date.now()-Date.parse(last.at)-(['sleep','tummy'].includes(k)?countedDuration(last):0))/60000)):0;
-        const value=!last?'暂无记录':!today?hm(last.at):minutes?span(minutes):'刚刚';
-        const caption=!today?'最后一次':k==='sleep'?'已清醒':k==='tummy'?'距上次结束':'距上次'+label[k];
-        const sum=k==='sleep'||k==='tummy'?span(duration(list)).replace('小时','时'):k==='bottle'?list.reduce((s,x)=>s+(x.record.amount||0),0)+' ml':list.length+' 次';
-        const extra=k==='feed'&&last?.side?' · '+last.side:k==='sleep'||k==='tummy'?' · '+list.length+'次':'';
-        return `<button class="tile ${k} ${timer?'active':''}" data-k="${k}">
-            <span class="name">${picture(k)}${label[k]}${timer?'中':''}</span>
-            <strong ${timer?'data-timer="'+timer+'"':''}>${value.replace(/(小时|分钟|分)/g,'<em>$1</em>')}</strong>
-            <small>${timer?'点击'+(k==='sleep'?'记录醒来':'结束计时'):last?caption+(k==='feed'?extra:''):today?'点击记录':'点击补记'}</small>
-            <span class="sum">${today?'今日':'当日'} ${sum}${k==='feed'?'':extra}</span></button>`;
+        const elapsed=minutes?span(minutes)+'前':'刚刚';
+        const caption=!last?'暂无记录':!today?'最后一次 '+hm(last.at):
+            k==='sleep'?(minutes?'已清醒 '+span(minutes):'刚醒来'):
+            k==='tummy'?elapsed+'结束':minutes?'上次 '+elapsed:'刚刚记录';
+        const sum=k==='sleep'||k==='tummy'?span(duration(list)).replace('小时','时'):
+            k==='bottle'?list.reduce((s,x)=>s+(x.record.amount||0),0)+' ml':list.length+' 次';
+        const extra=k==='feed'&&last?.side?' · '+last.side:k==='sleep'||k==='tummy'?' · '+list.length+' 次':'';
+        const detail=(today?'今日 ':'当日 ')+sum+extra;
+        const action=!today?'补记':timer?(k==='sleep'?'醒来':'结束'):timed.includes(k)?'开始':k==='bottle'?'记录':'记一次';
+        return recordRow(k,caption,detail,action,timer);
     }).join('');
     renderRoutines();
     sleepStats(rows);
     updateTimes();
 };
-for(const container of [$('tiles'),$('live')]){
+for(const container of [$('tiles'),$('routines'),$('live')]){
     container.onclick=e=>{
+        const stats=e.target.closest('[data-stats]')?.dataset.stats;
+        if(stats){
+            trend.metric=stats==='sleep'||stats==='tummy'?stats+'Duration':stats;
+            return showTrends();
+        }
         const k=e.target.closest('[data-k]')?.dataset.k;
         if(!k)return;
         if(container===$('live'))selectDate(dayAt(0));
@@ -557,7 +576,7 @@ for(const h of [...prefs.querySelectorAll('h3')]){
     }
 }
 settings.append(babyInfo);
-prefs.querySelector('.pref-list').insertAdjacentHTML('afterbegin',`<button class="pref-row" id="manage">首页卡片<i>›</i></button>`);
+prefs.querySelector('.pref-list').insertAdjacentHTML('afterbegin',`<button class="pref-row" id="manage">常用记录<i>›</i></button>`);
 $('manage').onclick=customize;
 function mine(view){
     fillSettings();
