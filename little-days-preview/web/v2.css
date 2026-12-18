@@ -134,3 +134,63 @@ button{cursor:pointer}
 }
 #myBaby .avatar{margin-left:0}
 #development .moments .art{stroke:none;fill:initial}
+
+/* 亲友与共享范围，限演示版 */
+#kin{padding:8px 0 18px;overflow-wrap:anywhere}
+#kin button,.kin-cancel{border:0;background:transparent;padding:0;color:var(--green);font:inherit;min-height:44px}
+#kin button:active{opacity:.65}
+#kin button:disabled{opacity:.4}
+#kin header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:5px 0 14px}
+#kin header h2{margin:0;font-size:1.16rem}
+#kin #kinBack{width:44px;display:flex;align-items:center}
+#kin #kinAction{justify-self:end;font-size:.9rem}
+#kin .kin-baby{background:#e2efe3 url(meadow.svg) right bottom/auto 98% no-repeat;border-radius:21px;padding:24px 36% 24px 16px;color:#2a533d;min-height:120px}
+.kin-baby>div,.kin-view,.kin-row,.kin-row>button:first-child,.kin-event,.kin-moment{display:flex;align-items:center;gap:12px}
+.kin-baby .art{width:36px;height:36px}
+#kin .kin-baby b{font-size:1.1rem}
+#kin small{display:block;color:#656f63;font-size:.81rem;line-height:1.5;font-weight:400;margin-top:4px}
+#kin .kin-baby small{margin-top:10px;color:#3c644a}
+#kin h3{font-size:1rem;font-weight:600;color:var(--ink);margin:22px 2px 11px}
+.kin-group,.kin-input,.kin-view{background:var(--white);border-radius:18px;padding:0 15px}
+.kin-group>*+*{border-top:1px solid var(--line)}
+.kin-row{min-height:78px;justify-content:space-between;gap:6px}
+.kin-row.owner{justify-content:flex-start;gap:12px}
+.kin-row .art{width:42px;height:42px;border-radius:50%}
+#kin b{font-size:.97rem;font-weight:600}
+#kin .kin-row>button:first-child{flex:1;min-height:76px;text-align:left;color:var(--ink)}
+#kin [data-see]{font-size:.82rem;white-space:nowrap}
+.kin-face{width:42px;height:42px;border-radius:50%;background:#f5e5ce;color:#925723;font-size:1.1rem;display:grid;place-items:center;flex:none;font-weight:600}
+.kin-face.care{background:#e3e9f5;color:#455d88}
+#kin .kin-primary{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--green);color:white;width:100%;border-radius:16px;min-height:49px;margin:22px 0 10px;font-weight:570}
+#kin p{font-size:.81rem;color:#646d61;margin:13px 4px;line-height:1.65}
+#kin .kin-note{text-align:center;margin:24px 0}
+.kin-input,.kin-field,.kin-scope{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:58px;font-size:.94rem}
+.kin-input input{font:inherit;font-size:1rem;color:var(--ink);background:none;border:0;min-width:0;flex:1;text-align:right;height:44px}
+.kin-roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#kin .kin-roles button{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:14px 4px;color:var(--ink)}
+#kin .kin-roles button[aria-pressed=true]{background:#e3eee4;border-color:var(--green);color:var(--green)}
+.kin-scope{min-height:68px;padding:9px 0;cursor:pointer}
+.kin-scope input{appearance:none;width:45px;height:27px;background:#babfb8;border-radius:18px;flex:none;margin:0;padding:3px;cursor:pointer}
+.kin-scope input:checked{background:var(--green)}
+.kin-scope input:before{display:block;content:"";background:white;width:21px;height:21px;border-radius:50%}
+.kin-scope input:checked:before{transform:translateX(18px)}
+.kin-scope input:disabled{opacity:.6;cursor:default}
+#kin #removeKin,.kin-cancel{display:block;text-align:center;width:100%;color:#994c3b}
+.kin-field b{max-width:68%;text-align:right}
+.kin-view,.kin-moment{padding:17px 14px}
+.kin-view{background:#e4eee2}
+.kin-event{padding:10px 0;font-size:.9rem}
+.kin-event .art{width:30px;height:30px}
+.kin-event small{margin-left:auto}
+.kin-metrics{display:flex;justify-content:space-around;text-align:center;padding:14px 4px}
+.kin-metrics>div+div{border-top:none}
+.kin-moment{flex-wrap:wrap}
+.kin-moment:before{content:"";width:100%;height:138px;background:#e7f1e5 url(meadow.svg) center bottom/auto 100% no-repeat;border-radius:12px}
+.kin-moment>div{flex:1}
+@media(max-width:359px){
+    #kin .kin-row>button:first-child{gap:6px}
+    .kin-group{padding-inline:10px}
+    #kin .kin-baby{background-size:auto 76%}
+}
+.device:has(#kin:not([hidden]) #exitGuest) .nav{display:none}
+#kin #exitGuest{display:block;margin:auto;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:var(--white)}
