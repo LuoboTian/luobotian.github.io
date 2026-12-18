@@ -1,0 +1,136 @@
+:root{--muted:#686e64;--green:#33634e}
+button{cursor:pointer}
+.line{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.art{width:40px;height:40px;flex:none}
+.nav button{font-size:12px;gap:4px;color:#656d64}
+.nav button.active{color:#246141}
+.device .nav{z-index:3}
+.device:has(#settingsView.active) .baby{display:none}
+.baby{margin:22px 0 18px}
+.baby .avatar{background:none}
+.baby .art{width:100%;height:100%}
+.baby .version{font-size:11px;color:#646b61}
+.diary-tools{margin:0 0 12px}
+.diary-tools .calendar-strip{width:100%;justify-content:space-between}
+.diary-tools .calendar-date{flex:1}
+.diary-tools #feedTimer,.diary-tools .add-record,#recordsView:not(.inHistory) #dayScroll,.inHistory #dashboard{display:none}
+.inHistory .diary-tools .add-record{display:block;min-width:78px}
+.inHistory .calendar-strip{width:auto;flex:1}
+.switcher,.tools,.choices,#live{display:flex;gap:6px;flex:none}
+.switcher{padding:4px;background:#e9eae3;border-radius:15px;margin-bottom:15px}
+.switcher button,.tools button,.tile,.panel,.choices button,#live button,.sort button,#personal button:not(.pref-row),#returnMe,#fromBaby{
+    border:0;background:none;color:var(--green);font:inherit;padding:0
+}
+.switcher button,.choices button{flex:1;min-height:38px;border-radius:11px;font-size:.9375rem;color:#636a60}
+.switcher button[aria-pressed=true],.choices button{background:var(--white);color:var(--green);font-weight:630;box-shadow:0 1px 4px #30383215}
+#dashboard{overflow:auto;padding-bottom:12px;scrollbar-width:none}
+#tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{--tone:#dfede3;--text:#295b46;display:flex;flex-direction:column;align-items:start;text-align:left;justify-content:space-between;
+    background:var(--tone);color:var(--text);border-radius:22px;padding:14px 16px;min-height:clamp(155px,21.5dvh,194px);transition:transform .15s}
+.tile.sleep{--tone:#e5e9f6;--text:#475986}
+.tile.stool,.tile.bottle{--tone:#f5e6d9;--text:#83512f}
+.tile.tummy{--tone:#f5edcf;--text:#766024}
+.tile.pee{--tone:#ddeff4;--text:#365f79}
+.tile.active,#live button{background:var(--text,var(--green));color:white}
+.tile:active,.panel:active{transform:scale(.98)}
+.tile .name{font-size:1.02rem;font-weight:600;display:flex;align-items:center;gap:7px}
+.tile .art{margin-left:-4px;width:37px;height:37px}
+.tile strong{font-size:1.65rem;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;margin-top:9px}
+.tile em{font-size:.86rem;font-style:normal;font-weight:500;margin:0 2px}
+.tile small,.sum,.hint{font-size:.8rem}
+.tile small{margin:2px 0 12px}
+.sum{border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);padding-top:9px;width:100%;font-weight:540}
+.tools{margin:8px 0 10px;justify-content:space-between}
+.tools button,#milestonesView .heading button,#personal .heading button,#returnMe,#fromBaby,#milestonesView #returnGrowth{
+    display:flex;align-items:center;gap:5px;font-size:.9rem;min-height:44px;color:var(--green)
+}
+.tools .line{width:18px}
+.panel{background:var(--white);border-radius:18px;color:var(--ink);padding:16px}
+#rest,#week{width:100%;display:flex;align-items:center;gap:8px;font-size:.875rem;min-height:59px;margin-bottom:10px}
+#rest span,#week span{font-size:.78rem;color:#596257}
+#rest span:first-of-type,#bars,.pref-row small,#personal .pref-row i:last-child,.heading button{margin-left:auto}
+#rest b{font-weight:580}
+#week .line{color:var(--green)}
+#bars{display:flex;gap:4px;align-items:end}
+#bars b,.chart b{display:block;width:6px;border-radius:3px;background:#a5bfa9}
+#bars b:last-child,.chart div:last-child b{background:var(--green)}
+.panel i,#personal i{font:20px/1 sans-serif;color:#8d9489}
+#live{flex-wrap:wrap}
+#live button{flex:1;padding:10px 6px;border-radius:13px;font-size:.84rem;margin-bottom:10px;font-variant-numeric:tabular-nums}
+.chart{display:flex;justify-content:space-between;text-align:center;align-items:end;font-size:.8rem}
+.chart b{margin:9px auto;width:16px}
+.sort{display:flex;align-items:center;gap:5px}
+.sort button{width:44px;height:46px;font-size:20px}
+.sort button:first-of-type{margin-left:auto}
+.sort button:disabled{opacity:.3}
+.sort .art{width:30px}
+#toast:has(#undo).show{pointer-events:auto}
+#undo{border:0;color:#feebb6;background:none;margin-left:10px;font:inherit}
+.heading{display:flex;align-items:center;margin:20px 0 14px}
+.heading h2,#personal .heading h2{margin:0;font-size:1.55rem}
+#milestonesView:not(.full) :is(.ms-header,#milestoneFilters,footer,.ms-group,#returnGrowth),
+#milestonesView.full :is(.heading,#appointments,#development){display:none}
+#milestonesView #returnGrowth,#returnMe,#fromBaby{margin-top:12px}
+#milestonesView.full .ms-header{padding-top:0}
+#milestonesView h3,#personal h3{font-size:1.05rem;margin:0;color:var(--ink);font-weight:620}
+#appointments,#development h3{display:flex;align-items:center;justify-content:space-between}
+#milestonesView #allDays{font-size:.87rem;color:var(--green);min-height:44px}
+#milestonesView:not(.full) .ms-next{margin-top:2px}
+#development h3,#personal h3{margin:23px 0 12px}
+#development small,#personal small,.hint{color:var(--muted);font-size:.8rem;font-weight:400}
+#metrics{display:flex;gap:5px}
+#milestonesView #metrics button{flex:1;font-size:.83rem;color:#596158;border-radius:13px;padding:10px 0}
+#milestonesView #metrics button[aria-pressed=true]{background:#e4efe4;color:var(--green)}
+#metrics strong{display:block;margin-top:4px;font-size:1.2rem;font-variant-numeric:tabular-nums}
+#development #curve svg{display:block;width:100%;height:auto;margin:12px 0 3px}
+#curve div{display:flex;justify-content:space-between;font-size:.75rem;color:#626b60}
+.moments,#personal .person{display:flex;gap:13px;align-items:center;text-align:left;width:100%}
+.moments b{font-size:.95rem}
+.moments small,#personal .person small{display:block;margin-top:5px}
+#personal .person{padding:14px 0 18px;color:var(--ink)}
+.person .art{width:72px;height:72px}
+.person b{font-size:1.35rem;overflow-wrap:anywhere}
+.person i{margin-left:auto}
+#personal .pref-list{padding:0 16px;border-radius:18px}
+#personal .pref-row{min-height:63px;gap:12px}
+#personal .pref-row .line{color:var(--green)}
+#personal .pref-row .art{width:30px;margin-inline:-4px}
+#personal .pref-row #babyName{margin:0;color:var(--ink);font-size:inherit;overflow-wrap:anywhere}
+#personal .pref-row small+i,#personal .pref-row span+i{margin-left:0}
+#personal #myBaby i{margin-left:auto}
+#personal a span{font-size:.75rem}
+#personal .hint{text-align:center;line-height:1.9;margin:38px 0}
+@media(max-width:599px){
+    .device{--tab-height:60px;padding-inline:18px}
+    .nav button{gap:4px}
+}
+@media(max-width:365px){
+    .device{padding-inline:12px}
+    .tile{padding:12px}
+    .tile strong{font-size:1.4rem}
+    #rest{padding:12px;gap:5px;flex-wrap:wrap}
+    #personal a span{overflow-wrap:anywhere;max-width:52%}
+}
+@media(max-height:745px){
+    .baby{margin:12px 0}
+    .tile{padding-block:10px;min-height:144px}
+    .tile strong{margin-top:4px}
+    .tile small{margin-bottom:6px}
+    .sum{padding-top:5px}
+}
+.device,.switcher button[aria-pressed=true],.choices button{box-shadow:none}
+#personal .person .art{border-radius:50%}
+#personal #family small{margin-left:auto}
+#personal #family small+i{margin-left:0}
+#development .moments .art{width:42px;height:42px}
+#gear .line{width:22px;height:22px}
+.stats-grid{grid-template-columns:1fr 1fr 1.65fr}
+.stats-grid #sleep{font-size:1rem}
+#milestonesView:not(.full) #milestoneList:not(:has(.ms-next))::before{content:"暂无已预约的日程";display:block;padding:18px;background:var(--white);border-radius:18px;color:#596257}
+@media(max-width:365px){
+    .sum{font-size:.75rem}
+    #rest span{font-size:.72rem}
+    .stats-grid #sleep{font-size:.84rem}
+}
+#myBaby .avatar{margin-left:0}
+#development .moments .art{stroke:none;fill:initial}
