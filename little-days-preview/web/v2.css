@@ -194,3 +194,35 @@ button{cursor:pointer}
 }
 .device:has(#kin:not([hidden]) #exitGuest) .nav{display:none}
 #kin #exitGuest{display:block;margin:auto;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:var(--white)}
+
+/* Custom routines and optional pinned shortcuts */
+.routine-list,#sortCards,.routine-option,.routine-summary{background:var(--white);padding:0 14px;border-radius:17px;margin-bottom:12px}
+.routine-row,.routine-row button:first-child,.routine-option,.routine-summary,#sortCards{display:flex;align-items:center;gap:10px}
+.routine-row+.routine-row{border-top:1px solid var(--line)}
+.routine-row button,#sortCards,#retireRoutine,#deleteRoutineLog{background:none;font:inherit;border:0;color:var(--green);min-height:44px;padding:0}
+.routine-row button:first-child{flex:1;text-align:left;min-height:64px;padding:8px 0;color:var(--ink);overflow-wrap:anywhere}
+.routine-row .art{width:34px;height:34px}
+.routine-row b{font-size:.94rem;font-weight:580}
+.routine-row small{display:block;font-size:.78rem;color:#606a61;margin-top:3px}
+.routine-row button:last-child{font-size:.87rem}
+.routine-row button[data-log]{padding:0 13px;background:#e5efe5;border-radius:14px;min-width:74px}
+.routine-row button.logged{background:none}
+.routine-title{font-size:.94rem;margin:20px 0 10px 2px}
+#sortCards{width:100%;background:var(--white);padding:0 14px;min-height:54px;font-size:.94rem}
+#sortCards span{margin-left:auto}
+.routine-icons,.routine-frequency{display:flex;gap:8px;margin:14px 0}
+.routine-icons label,.routine-frequency label{flex:1;position:relative;display:grid;place-items:center;background:var(--white);border-radius:13px;border:1px solid var(--line);min-height:46px;padding:6px;font-size:.93rem}
+.routine-icons input,.routine-frequency input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.routine-icons label:has(:checked),.routine-frequency label:has(:checked){border-color:var(--green);background:#e4eee4;color:var(--green);font-weight:600}
+.routine-icons label:focus-within,.routine-frequency label:focus-within{outline:2px solid var(--green)}
+.routine-option,.routine-summary{min-height:56px;font-size:.95rem;overflow-wrap:anywhere}
+.routine-option input{margin-left:auto;min-width:0;max-width:55%;color:var(--green);accent-color:var(--green);font:inherit}
+.routine-option input[type=checkbox]{width:21px;height:21px}
+.routine-option input[type=time]{background:none;border:0}
+#routineForm .hint{line-height:1.6}
+#routineLog input{min-width:0;max-width:100%}
+#retireRoutine,#deleteRoutineLog{display:block;width:100%;color:#964835;margin-top:8px;font-size:.9rem}
+#tiles .routine-tile{--tone:#f2e3e1;--text:#804940;overflow-wrap:anywhere}
+.routine-tile .name{max-width:100%}
+.sort,.chips .chip,.entry-menu .chip,#historyContent .day-row span{overflow-wrap:anywhere;min-width:0}
+.sort button{flex:none}
