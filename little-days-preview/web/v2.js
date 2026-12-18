@@ -48,13 +48,27 @@ records = samples.map(([key,age,minutes],i)=>{
     if (['pee','stool'].includes(key)) Object.assign(r,{type:'diaper',detail:label[key]});
     return r;
 });
-for(let day=1;day<=6;day++) {
-    for(let n=0;n<[0,7,6,8,7,8,6][day];n++){
+for(let day=1;day<=29;day++) {
+    for(let n=0;n<[7,6,8,7,8,6][(day-1)%6];n++){
         const at = new Date(dayAt(-day)+'T02:00');
         at.setHours(2+n*3);
         if(at>=new Date(ago(1360))) continue;
         records.push({id:'prev-'+day+'-'+n,type:'feed',method:'母乳',side:n%2?'左侧':'右侧',at:at.toISOString(),endedAt:new Date(+at+840000).toISOString()});
     }
+}
+// Additional fictional samples for the range picker. Leave occasional gaps.
+for(let day=2;day<=29;day++){
+    if(day%9===0)continue;
+    const add=(clock,type,data)=>records.push({id:'demo-'+day+'-'+clock,at:new Date(dayAt(-day)+'T'+clock).toISOString(),type,...data});
+    for(const hour of [0,3,6,9,12,15,18,21]){
+        add(String(hour).padStart(2,'0')+':30','sleep',{minutes:80+(day*13+hour*7)%58});
+    }
+    add('08:00','diaper',{detail:'都有'});
+    if(day%3)add('14:05','diaper',{detail:'大便'});
+    if(day%2)add('20:20','diaper',{detail:'小便'});
+    add('14:12','tummy',{minutes:4+day%6});
+    const feed=records.find(r=>r.id==='prev-'+day+'-2');
+    if(feed)Object.assign(feed,{method:'奶瓶',side:'',milk:'配方奶',amount:70+day%4*10});
 }
 function sheet(title,html){
     $('formTitle').textContent=title;
@@ -80,7 +94,7 @@ one('.timer-tools').insertAdjacentHTML('afterend',`
         <div class="tools"><button id="more">${icon('plus')}更多记录</button><button id="organize">${icon('edit')}自定义</button></div>
         <div class="routine-list" id="routines"></div>
         <button id="rest" class="panel"></button>
-        <button id="week" class="panel">${icon('chart')}近 7 天喂奶趋势<span id="bars"></span><i>›</i></button>
+        <button id="week" class="panel">${icon('chart')}数据趋势<span id="bars">选指标与日期</span><i>›</i></button>
     </div>`);
 $('organize').onclick=manageRoutines;
 $('quick').onclick=()=>switchView(false);
@@ -292,18 +306,117 @@ function customize(){
     }
     draw();
 }
-function week(){
-    return Array.from({length:7},(_,i)=>{
-        const day=dayAt(i-6);
-        const rows=timelineRows(records.filter(r=>dateKey(r.at)===day).sort((a,b)=>a.at.localeCompare(b.at)));
-        return {day,count:rows.some(x=>x.record.type!=='routine')?rows.filter(x=>x.record.type==='feed').length:null};
-    });
+// Start dates match the diary. Days without a measurement do not enter the average.
+const dayMs=86400000;
+const dateNumber=day=>Date.parse(day+'T00:00:00Z')/dayMs;
+const dateString=n=>new Date(n*dayMs).toISOString().slice(0,10);
+const trend={metric:'feed',range:7};
+function measures(){
+    const options=[
+        ['feed','喂奶次数','次'],['feed','喂奶时长','分钟'],['bottle','瓶喂总量','ml'],
+        ['sleep','睡眠时长','分钟'],['sleep','睡眠次数','次'],['stool','大便次数','次'],
+        ['pee','小便次数','次'],['tummy','练习趴时长','分钟'],['tummy','练习趴次数','次']
+    ];
+    const result=new Map();
+    for(const [kind,title,unit] of options){
+        const key=kind+(unit==='分钟'?'Duration':'');
+        result.set(key,{kind,title,unit});
+    }
+    for(const item of routines.values())result.set(item.id,{title:item.name,unit:'次'});
+    for(const r of records)if(r.type==='routine'&&!result.has(r.routineId)){
+        result.set(r.routineId,{title:r.detail+'（已停用）',unit:'次'});
+    }
+    return result;
 }
-$('week').onclick=()=>{
-    const days=week(),max=Math.max(1,...days.map(d=>d.count));
-    sheet('近 7 天喂奶次数',`<div class="chart">${days.map(d=>`<div>${d.count??'—'}<b style="height:${d.count/max*120}px"></b>${d.day.slice(5).replace('-','/')}</div>`).join('')}</div>
-        <p class="hint">按开始日期统计，含瓶喂。— 表示当天没有记录。</p>`);
-};
+function measureDay(rows,metric){
+    const relevant=rows.filter(({record:r})=>metric.kind?matches(metric.kind,r):r.type==='routine'&&r.routineId===trend.metric);
+    if(!relevant.length)return null;
+    if(metric.unit==='分钟')return relevant.some(x=>x.duration>0)?duration(relevant):null;
+    if(metric.unit==='ml'){
+        const amounts=relevant.flatMap(row=>row.originals).filter(r=>r.amount!=null);
+        return amounts.length?amounts.reduce((s,r)=>s+Number(r.amount),0):null;
+    }
+    return relevant.length;
+}
+function showTrends(){
+    const options=measures();
+    if(!options.has(trend.metric))trend.metric='feed';
+    const end=selectedDate>dayAt(0)?dayAt(0):selectedDate;
+    if(trend.range){
+        trend.to=end;
+        trend.from=dateString(dateNumber(end)-trend.range+1);
+    }
+    sheet('数据趋势',`<div id="trends">
+        <label class="metric-select">统计项<select id="metricChoice">${[...options].map(([key,m])=>`<option value="${key}">${escapeHtml(m.title)}</option>`).join('')}</select></label>
+        <div class="periods">${[7,14,30,90,0].map(n=>`<button data-period="${n}">${n?n+'天':'自选'}</button>`).join('')}</div>
+        <div id="dateRange"><input aria-label="开始日期" type="date" id="trendStart" max="${dayAt(0)}"><span>至</span><input aria-label="结束日期" type="date" id="trendEnd" max="${dayAt(0)}"></div>
+        <div id="trendChart"></div></div>`);
+    $('metricChoice').value=trend.metric;
+    $('metricChoice').onchange=e=>{trend.metric=e.target.value;draw();};
+    $('trendStart').value=trend.from;
+    $('trendEnd').value=trend.to;
+    $('trendStart').onchange=$('trendEnd').onchange=draw;
+    document.querySelectorAll('[data-period]').forEach(btn=>btn.onclick=()=>{
+        trend.range=Number(btn.dataset.period);
+        if(trend.range){
+            $('trendEnd').value=end;
+            $('trendStart').value=dateString(dateNumber(end)-trend.range+1);
+        }
+        draw();
+    });
+    const grouped=new Map();
+    for(const record of [...records].sort((a,b)=>a.at.localeCompare(b.at))){
+        const day=dateKey(record.at);
+        if(!grouped.has(day))grouped.set(day,[]);
+        grouped.get(day).push(record);
+    }
+    function draw(){
+        document.querySelectorAll('[data-period]').forEach(btn=>btn.setAttribute('aria-pressed',Number(btn.dataset.period)===trend.range));
+        $('dateRange').hidden=!!trend.range;
+        const from=$('trendStart').value,to=$('trendEnd').value;
+        const chart=$('trendChart');
+        if(!from||!to||from>to||to>dayAt(0)||from.length!==10||to.length!==10){
+            chart.innerHTML='<p class="hint">请选择有效日期，开始日期不能晚于结束日期，结束日期不能晚于今天。</p>';return;
+        }
+        trend.from=from;trend.to=to;
+        const metric=options.get(trend.metric);
+        const count=dateNumber(to)-dateNumber(from)+1;
+        const points=[];
+        for(const [day,entries] of grouped){
+            if(day<from||day>to)continue;
+            const value=measureDay(timelineRows(entries),metric);
+            if(value!==null)points.push({day,value});
+        }
+        const period=from.replaceAll('-','/')+' – '+to.replaceAll('-','/');
+        if(!points.length){
+            chart.innerHTML=`<p class="hint">${period}</p><div class="trend-empty">这段时间没有「${escapeHtml(metric.title)}」记录</div>`;return;
+        }
+        const total=points.reduce((sum,p)=>sum+p.value,0);
+        const max=Math.max(1,...points.map(p=>p.value));
+        const number=v=>Number(v.toFixed(1));
+        const unit=metric.unit;
+        const fmt=v=>unit==='分钟'&&v>=60?span(Math.round(v)):number(v)+' '+unit;
+        const x=day=>count===1?50:(dateNumber(day)-dateNumber(from)+0.5)/count*100;
+        const width=Math.min(9,65/count);
+        const selected=points.at(-1);
+        chart.innerHTML=`<p class="hint">${period} · 有记录 ${points.length} 天</p>
+            <div class="trend-summary"><div>合计<b>${fmt(total)}</b></div><div>日均（有记录）<b>${fmt(total/points.length)}</b></div></div>
+            <div id="trendBars" role="group" aria-label="每日${escapeHtml(metric.title)}，单位${unit}">
+            ${points.map(({day,value})=>`<button data-day="${day}" aria-label="${day} ${fmt(value)}" style="left:${x(day)}%;width:${100/count}%;--bar:${width*count}%;--height:${value/max*85}%"><span>${count<=8?number(value):''}</span></button>`).join('')}</div>
+            <div class="trend-labels ${count>7?'wide':''}">${Array.from({length:Math.min(count,7)},(_,i)=>dateString(dateNumber(from)+Math.round(i*(count-1)/Math.max(1,Math.min(count,7)-1)))).map(d=>`<span>${d.slice(5).replace('-','/')}</span>`).join('')}</div>
+            <button id="trendDetail"></button>
+            <p class="hint">点柱子查看当天数据。空白日期无该项数据，不计入日均。${unit==='分钟'?'时长按开始日统计，只计已确认时长。':unit==='ml'?'仅合计填写了奶量的瓶喂记录。':trend.metric==='feed'?'喂奶次数包含瓶喂。':''}</p>`;
+        function inspect(point){
+            for(const btn of chart.querySelectorAll('[data-day]'))btn.setAttribute('aria-pressed',btn.dataset.day===point.day);
+            $('trendDetail').innerHTML=`<span>${point.day}　${fmt(point.value)}</span>看时间轴 ›`;
+            $('trendDetail').onclick=()=>{closeSheet();selectDate(point.day);switchView(true);};
+        }
+        for(const btn of chart.querySelectorAll('[data-day]'))btn.onclick=()=>inspect(points.find(p=>p.day===btn.dataset.day));
+        inspect(selected);
+    }
+    draw();
+}
+$('week').onclick=showTrends;
 function sleepStats(rows){
     const sleep=rows.filter(x=>x.record.type==='sleep');
     let light=0;
@@ -355,8 +468,6 @@ window.updatePreviewCards=rows=>{
     }).join('');
     renderRoutines();
     sleepStats(rows);
-    const days=week(),max=Math.max(1,...days.map(d=>d.count));
-    $('bars').innerHTML=days.map(d=>`<b style="height:${Math.max(2,d.count/max*24)}px"></b>`).join('');
     updateTimes();
 };
 for(const container of [$('tiles'),$('live')]){
@@ -631,6 +742,7 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
 }
 switchView(false);
 showPage('records');
+if(location.hash==='#trends')showTrends();
 if(location.hash==='#custom')manageRoutines();
 if(location.hash==='#family'){
     showPage('settings');

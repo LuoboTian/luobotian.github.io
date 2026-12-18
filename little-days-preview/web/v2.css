@@ -226,3 +226,28 @@ button{cursor:pointer}
 .routine-tile .name{max-width:100%}
 .sort,.chips .chip,.entry-menu .chip,#historyContent .day-row span{overflow-wrap:anywhere;min-width:0}
 .sort button{flex:none}
+
+/* Metric and range selection */
+.metric-select,#trendDetail,.trend-labels,.periods,#dateRange:not([hidden]),.trend-summary{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.metric-select{padding:0 14px;background:var(--white);border-radius:14px;font-size:.9rem}
+.metric-select select{appearance:auto;background:none;border:0;color:var(--green);font:inherit;font-size:1rem;max-width:75%;height:49px;text-align:right}
+.periods{margin:14px 0;border-radius:13px;padding:3px;background:#e9eae4;gap:2px}
+.periods button,#trendDetail{border:0;background:none;font:inherit;color:var(--green);font-size:.9rem}
+.periods button{flex:1;padding:0;border-radius:10px;min-height:39px}
+.periods [aria-pressed=true]{background:var(--white);font-weight:600}
+#dateRange input{width:44%;min-width:0;background:var(--white);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:4px;color:var(--ink);font:inherit;font-size:.84rem}
+#trends .hint{line-height:1.55}
+.trend-summary{padding:14px 16px;background:var(--white);border-radius:17px;gap:14px}
+.trend-summary div{flex:1;font-size:.8rem;color:#62695f;overflow-wrap:anywhere}
+.trend-summary b{display:block;font-size:1.2rem;margin-top:4px;color:var(--ink)}
+#trendBars{height:155px;position:relative;border-bottom:1px solid var(--line);margin:20px 0 8px}
+#trendBars button{position:absolute;bottom:0;transform:translateX(-50%);height:100%;border:0;background:none;padding:0;font:inherit;color:var(--green)}
+#trendBars button:after{content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:var(--height);min-height:2px;width:var(--bar);max-width:28px;min-width:1px;background:#a7c5ad;border-radius:5px 5px 0 0}
+#trendBars button[aria-pressed=true]:after{background:#386548}
+#trendBars button span{position:absolute;bottom:calc(var(--height) + 5px);left:50%;transform:translateX(-50%);font-size:.76rem}
+.trend-labels{color:#656b62;font-size:.73rem;gap:1px}
+.trend-labels span{flex:1;text-align:center}
+#trendDetail{width:100%;min-height:50px;padding:8px 12px;border-radius:14px;background:#e4ede2;margin:20px 0 6px;flex-wrap:wrap}
+.trend-empty{padding:50px 12px;text-align:center;color:var(--muted);overflow-wrap:anywhere}
+
+.trend-labels.wide span{flex:none}
