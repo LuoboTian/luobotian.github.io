@@ -269,7 +269,7 @@ personal.innerHTML=`<div class="heading"><h2>我的</h2><button id="gear" aria-l
     <h3>我的家庭</h3>
     <div class="pref-list">
         <button class="pref-row" id="myBaby"><div class="avatar" data-avatar></div><span id="babyName"></span><i>›</i></button>
-        <button class="pref-row" id="family">${icon('family')}家庭成员<small>仅自己</small><i>›</i></button>
+        <button class="pref-row" id="family">${icon('family')}亲友<small></small><i>›</i></button>
     </div>
     <h3>帮助与反馈</h3><div class="pref-list" id="feedback"></div>
     <p class="hint">沅点 · V2 演示<br>仅使用示例数据，刷新后还原</p>`;
@@ -303,13 +303,170 @@ function mine(view){
     fillSettings();
     $('babyName').textContent=[profile.name,$('babyAge').textContent].filter(Boolean).join(' · ');
     one('#myBaby .avatar').replaceChildren(...[...one('.baby .avatar').childNodes].map(n=>n.cloneNode(true)));
-    for(const el of [personal,prefs,babyInfo])el.hidden=el!==view;
+    for(const el of [personal,prefs,babyInfo,familyPage])el.hidden=el!==view;
     one('.diary-content').scrollTop=0;window.scrollTo(0,0);
 }
 $('gear').onclick=()=>mine(prefs);
 $('returnMe').onclick=$('fromBaby').onclick=()=>mine(personal);
 $('myBaby').onclick=()=>mine(babyInfo);
-$('family').onclick=()=>sheet('家庭成员','<p>目前仅自己可见</p><p class="hint">此原型为单机体验，邀请家人与共享记录尚未开放。</p>');
+// One simulated household, scoped to the current baby. No account or invitation leaves the page.
+const familyPage=document.createElement('section');
+familyPage.id='kin';
+settings.append(familyPage);
+const scopeNames={daily:'日常记录',plans:'大日子',growth:'生长数据',moments:'成长瞬间'};
+const scopeHints={
+    daily:'喂奶、睡眠、尿布和练习趴',
+    plans:'只显示下次预约的名称与日期',
+    growth:'最近一次身长、体重和头围',
+    moments:'仅限标记为亲友可见的内容'
+};
+const presets={care:['daily','plans','growth','moments'],read:['moments']};
+const relatives=[
+    {name:'爸爸',role:'care',scopes:[...presets.care]},
+    {name:'奶奶',role:'read',scopes:[...presets.read]}
+];
+const memberLabel=m=>m.role==='care'?'共同照护':'仅查看';
+const summary=m=>m.scopes.map(k=>scopeNames[k]).join('、');
+const baby=()=>escapeHtml(profile.name||'宝宝');
+const portrait=m=>`<span class="kin-face ${m.role}" aria-hidden="true">${escapeHtml(Array.from(m.name)[0])}</span>`;
+function familyCount(){
+    const active=relatives.filter(m=>!m.pending).length;
+    const pending=relatives.length-active;
+    one('#family small').textContent=(active?active+' 位亲友':'邀请亲友')+(pending?' · '+pending+' 待加入':'');
+}
+function kinScreen(title,back,content,action='',onAction=null){
+    mine(familyPage);
+    familyPage.innerHTML=`<header><button id="kinBack" aria-label="返回">${icon('back')}</button>
+        <h2>${title}</h2><button id="kinAction" ${action?'':'hidden'}>${action}</button></header>${content}`;
+    $('kinBack').onclick=back;
+    $('kinAction').onclick=onAction;
+}
+function familyList(){
+    familyCount();
+    const members=relatives.filter(m=>!m.pending);
+    const waiting=relatives.filter(m=>m.pending);
+    const row=m=>`<div class="kin-row">
+        <button data-edit="${relatives.indexOf(m)}">${portrait(m)}
+        <span><b>${escapeHtml(m.name)}</b><small>${memberLabel(m)} · ${m.scopes.length} 项</small></span></button>
+        <button data-see="${relatives.indexOf(m)}">${m.pending?'查看邀请':'看对方视角'} ›</button></div>`;
+    kinScreen('亲友',()=>mine(personal),`
+        <div class="kin-baby"><div>${picture('baby')}<b>${baby()}的亲友</b></div>
+        <small>仅共享这个宝宝的指定内容</small></div>
+        <h3>家庭成员 · ${members.length+1}</h3>
+        <div class="kin-group"><div class="kin-row owner">${picture('mother')}<span><b>我 · ${escapeHtml($('nickname').textContent)}</b><small>管理员 · 管理邀请与权限</small></span></div>
+        ${members.map(row).join('')}</div>
+        ${waiting.length?`<h3>待加入 · ${waiting.length}</h3><div class="kin-group">${waiting.map(row).join('')}</div>`:''}
+        <button class="kin-primary" id="invite">${icon('plus')}邀请亲友</button>
+        <p>点成员姓名调整权限。体检单、私密备注和账号资料始终不共享。</p>
+        <p class="kin-note">演示家庭 · 邀请不会发出，刷新后还原</p>`);
+    $('invite').onclick=()=>editMember();
+    familyPage.querySelectorAll('[data-edit]').forEach(btn=>btn.onclick=()=>editMember(relatives[btn.dataset.edit]));
+    familyPage.querySelectorAll('[data-see]').forEach(btn=>btn.onclick=()=>{
+        const m=relatives[btn.dataset.see];
+        if(m.pending)inviteReview(m);else asGuest(m);
+    });
+}
+function editMember(member){
+    const draft=member?{...member,scopes:[...member.scopes]}:{role:'read',name:'',scopes:[...presets.read]};
+    const title=member?'亲友权限':'邀请亲友';
+    function draw(){
+        const care=draft.role==='care';
+        kinScreen(title,familyList,`
+            <label class="kin-input">亲友称呼<input id="kinName" placeholder="填写称呼，如外婆" maxlength="8" value="${escapeHtml(draft.name)}"></label>
+            <h3>选择角色</h3>
+            <div class="kin-roles">${['read','care'].map(role=>`<button data-role="${role}" aria-pressed="${draft.role===role}"><b>${memberLabel({role})}</b><small>${role==='read'?'不能更改记录':'可一起记日常'}</small></button>`).join('')}</div>
+            <h3>共享范围 · ${baby()}</h3>
+            <div class="kin-group">${Object.keys(scopeNames).map(k=>`<label class="kin-scope"><span><b>${scopeNames[k]}</b>
+                <small>${k==='daily'&&care?'可新增、接手计时、修改自己记录':scopeHints[k]}</small></span>
+                <input type="checkbox" value="${k}" ${draft.scopes.includes(k)?'checked':''} ${care&&k==='daily'?'disabled':''}></label>`).join('')}</div>
+            <p>${care?'除日常记录外，其他已选内容仅可查看。':'所有已选内容仅可查看。'}亲友无法邀请他人、导出备份或查看医疗附件。</p>
+            <button class="kin-primary" id="saveKin">${member?'保存权限':'预览邀请'}</button>
+            ${member?`<button id="removeKin">${member.pending?'撤回邀请':'移除亲友'}</button>`:''}`);
+        const name=$('kinName');
+        function validate(){
+            draft.name=name.value.trim();
+            $('saveKin').disabled=!draft.name||!draft.scopes.length;
+        }
+        name.oninput=validate;
+        validate();
+        familyPage.querySelectorAll('[data-role]').forEach(btn=>btn.onclick=()=>{
+            if(draft.role===btn.dataset.role)return;
+            draft.role=btn.dataset.role;
+            draft.scopes=draft.scopes.filter(k=>k!=='daily');
+            if(draft.role==='care')draft.scopes.unshift('daily');
+            draw();
+        });
+        familyPage.querySelectorAll('.kin-scope input').forEach(input=>input.onchange=()=>{
+            draft.scopes=[...familyPage.querySelectorAll('.kin-scope input:checked')].map(el=>el.value);
+            validate();
+        });
+        $('saveKin').onclick=()=>{
+            if(member){
+                Object.assign(member,draft);
+                familyList();showToast('已更新演示权限');
+            }else inviteReview(draft,draw);
+        };
+        if(member)$('removeKin').onclick=()=>removeMember(member);
+    }
+    draw();
+}
+function removeMember(member){
+    const action=member.pending?'撤回邀请':'移除亲友';
+    sheet(action,`<p>${member.pending?'撤回后，原邀请将失效。':'移除后，'+escapeHtml(member.name)+'将无法继续查看'+baby()+'的内容。已保存的副本无法收回。'}</p>
+        <button class="save" id="confirmRemove">确认${action}</button><button class="kin-cancel" id="cancelRemove">取消</button>`);
+    $('cancelRemove').onclick=closeSheet;
+    $('confirmRemove').onclick=()=>{
+        relatives.splice(relatives.indexOf(member),1);
+        closeSheet();familyList();showToast('已'+action);
+    };
+}
+function inviteReview(m,back){
+    kinScreen(m.pending?'待加入':'预览邀请',back||familyList,`
+        <div class="kin-baby"><b>${escapeHtml(m.name)}，一起见证${baby()}的成长</b>
+            <small>${m.pending?'等待对方接受邀请':'对方接受后才能看到共享内容'}</small></div>
+        <h3>邀请详情</h3><div class="kin-group">
+        <div class="kin-field">宝宝<b>${baby()}</b></div>
+        <div class="kin-field">角色<b>${memberLabel(m)}</b></div>
+        <div class="kin-field">可见<b>${summary(m)}</b></div></div>
+        <p>只在本机演示，不会发送消息或生成真实邀请链接。</p>
+        <button id="acceptKin" class="kin-primary">${m.pending?'模拟对方接受':'生成演示邀请'}</button>
+        ${m.pending?'<button id="removeKin">撤回邀请</button>':''}`);
+    $('acceptKin').onclick=()=>{
+        if(!m.pending){
+            m.pending=true;relatives.push(m);familyCount();inviteReview(m);
+        }else{
+            m.pending=false;familyCount();asGuest(m);
+        }
+    };
+    if(m.pending)$('removeKin').onclick=()=>removeMember(m);
+}
+function asGuest(m){
+    const shared=k=>m.scopes.includes(k);
+    const care=m.role==='care'&&shared('daily');
+    let body='';
+    if(shared('daily')){
+        const latest=records.filter(r=>Date.parse(r.at)<=Date.now()).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,3);
+        const daily=latest.map(r=>{
+            const key=Object.keys(label).find(k=>matches(k,r));
+            return `<div class="kin-event">${picture(key||'pee')}${label[key]||'尿布'}<small>${dateKey(r.at)===dayAt(0)?'今天':dateKey(r.at)} ${hm(r.at)}</small></div>`;
+        }).join('');
+        body+=`<h3>最近记录</h3><div class="kin-group">${daily||'<p>还没有记录</p>'}</div>
+            ${care?'<p>可新增日常记录、接手计时，只能修改本人记录。</p>':''}`;
+    }
+    if(shared('plans')){
+        milestones.render();
+        const next=one('#milestoneList .ms-next');
+        body+=`<h3>下一件大日子</h3><div class="kin-group kin-field">${next?escapeHtml(next.querySelector('strong').textContent)+'<small>'+escapeHtml(next.querySelector('time').textContent)+'</small>':'暂无已预约的日程'}</div>`;
+    }
+    if(shared('growth'))body+=`<h3>生长数据</h3><div class="kin-group kin-metrics">${metrics.map(([name,unit,v])=>`<div><small>${name}</small><b>${v.at(-1)} ${unit}</b></div>`).join('')}</div>`;
+    if(shared('moments'))body+=`<h3>成长瞬间</h3><div class="kin-group kin-moment">${one('.moments').innerHTML}</div>`;
+    kinScreen('亲友视角',familyList,`<div class="kin-view">${portrait(m)}<div><b>${escapeHtml(m.name)}眼中的${baby()}</b>
+        <small>${memberLabel(m)} · ${m.scopes.length} 项可见</small></div></div>
+        ${body}<p class="kin-note">正在预览对方可见的内容 · 仅作展示</p><button id="exitGuest">退出预览</button>`,'改权限',()=>editMember(m));
+    $('exitGuest').onclick=familyList;
+}
+familyCount();
+$('family').onclick=familyList;
 $('user').onclick=()=>{
     sheet('个人资料','<div class="field"><label for="alias">昵称</label><input id="alias" maxlength="18"></div><button class="save" id="saveName">保存</button>');
     $('alias').value=$('nickname').textContent;
@@ -325,4 +482,8 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
 }
 switchView(false);
 showPage('records');
+if(location.hash==='#family'){
+    showPage('settings');
+    familyList();
+}
 })();
