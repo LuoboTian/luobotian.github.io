@@ -120,12 +120,14 @@ function switchView(value){
     renderHistory();
 }
 
+let importedPreview=false;
+const privatePrefs=previewStorage();
 const storage='yuandian-compare-';
 function remember(key,value){
-    try{window.localStorage.setItem(preferenceKey(key),value);}catch{showToast('仅本次生效');}
+    try{(importedPreview?privatePrefs:window.localStorage).setItem(preferenceKey(key),value);}catch{showToast('仅本次生效');}
 }
 function recall(key){
-    try{return window.localStorage.getItem(preferenceKey(key));}catch{return null;}
+    try{return (importedPreview?privatePrefs:window.localStorage).getItem(preferenceKey(key));}catch{return null;}
 }
 applyTextSize(recall('textSize'));
 $('textSize').onchange=e=>{
@@ -771,8 +773,10 @@ const configKey='yuandian-preview-items-compare-v2';
 let migrated=false,pinnedMetrics=[];
 let styles={},filter='all',descending=true;
 cards=[...defaults];
+const backupDefaults={items:[...routines.values(),...activities.map(([id,name,,method])=>({id,name,method,symbol:id,frequency:'rare',daily:false}))],
+    migrated:true,cards:[...defaults,...activities.map(([id])=>id)],styles:{},pinnedMetrics:[],descending:true,hideGrowth:false};
 try{
-    const saved=JSON.parse(window.localStorage.getItem(configKey));
+    const saved=JSON.parse((importedPreview?privatePrefs:window.localStorage).getItem(configKey));
     if(saved){
         for(const k of routines.keys()){delete label[k];if(!symbols[k])delete art[k];}
         routines.clear();
@@ -788,7 +792,7 @@ try{
 seedActivities();
 function saveSettings(){
     try{
-        window.localStorage.setItem(childKey(configKey),JSON.stringify(homeConfig()));
+        (importedPreview?privatePrefs:window.localStorage).setItem(childKey(configKey),JSON.stringify(homeConfig()));
     }catch{showToast('浏览器无法保存设置，仅本次有效');}
 }
 function theme(k){
@@ -1215,23 +1219,49 @@ function axisKey(r){
     if(r.type==='feed')return feedKind(r);
     return r.type;
 }
-function renderAxis(rows){
-    const tools=$('axisTools'),list=$('historyContent');
-    const extra={...label,nursing:'母乳亲喂',measurement:'生长测量'};
-    if(combined())for(const child of children)for(const item of child.config.items)extra[item.id]=escapeHtml(item.name);
-    for(const k of ['feed','sleep'])delete extra[k];
-    tools.innerHTML=['all','feed','sleep'].map((k,i)=>`<button data-filter="${k}" aria-pressed="${filter===k}">${['全部','喂养','睡觉'][i]}</button>`).join('')+
-        `<select id="axisMore" aria-label="更多事项"><option value="all">更多</option>${Object.entries(extra).map(([k,v])=>`<option value="${k}" ${filter===k?'selected':''}>${v}</option>`).join('')}</select><button id="axisOrder">${descending?'↓ 最新在前':'↑ 最早在前'}</button>`;
-    function change(k){
-        filter=k;renderAxis(rows);list.scrollTop=$('dayScroll').scrollTop=0;
+function filterOptions(){
+    const choices=new Map();
+    const sources=combined()?children.map((child,id)=>({id,records:child.records,...child.config})):[{records,cards,items:[...routines.values()]}];
+    for(const source of sources){
+        const add=(key,name,section,symbol=key)=>{
+            if(choices.has(key))return;
+            const k=key==='nursing'?'feed':key;
+            const t=combined()?pairStyle(source.id,k):theme(k);
+            const image=metrics.some(m=>m.key===key)?icon(key):picture(art[t.symbol]?t.symbol:art[symbol]?symbol:'heart');
+            choices.set(key,{name,section,image,css:t.css});
+        };
+        for(const key of ['nursing','expressed','bottle'])add(key,label[key==='nursing'?'feed':key],'喂养方式');
+        for(const key of ['sleep','stool','pee','tummy'])add(key,label[key],'日常记录');
+        const used=new Set(source.records.map(r=>r.routineId));
+        for(const item of source.items){
+            if(source.cards.includes(item.id)||used.has(item.id))
+                add(item.id,item.name,item.daily?'每日护理':item.frequency==='rare'?'日常活动':'日常记录',item.symbol);
+        }
+        for(const r of source.records)if(r.type==='routine'&&!choices.has(r.routineId))
+            add(r.routineId,r.detail||'历史事项','日常活动',r.symbol);
+        for(const m of metrics)add(m.key,m.name,'生长测量');
     }
-    tools.querySelectorAll('[data-filter]').forEach(btn=>btn.onclick=()=>change(btn.dataset.filter));
-    $('axisMore').onchange=e=>change(e.target.value);
-    $('axisOrder').onclick=()=>{descending=!descending;saveSettings();change(filter);};
-    $('axisMore').title=extra[filter]||'更多';
-    const shown=rows.filter(({record:r})=>filter==='all'||matches(filter,r)||axisKey(r)===filter);
+    return choices;
+}
+function renderAxis(rows){
+    const list=$('historyContent'),choices=filterOptions();
+    if(!['all','feed','sleep'].includes(filter))filter=filter.split('|').filter(k=>choices.has(k)).join('|')||'all';
+    function change(k){
+        filter=k;renderHistory();list.scrollTop=$('dayScroll').scrollTop=0;
+    }
+    timelineFilters({filter,select:change,choices,descending,icon,sheet,sort:()=>{
+        descending=!descending;saveSettings();change(filter);
+    }});
+    const keys=filter.split('|');
+    const shown=rows.filter(({record:r})=>keys.some(k=>k==='all'||matches(k,r)||r.routineId===k||r.metric===k));
     list.replaceChildren();
-    if(!shown.length)list.innerHTML='<p class="empty">当天还没有这类记录</p>';
+    if(!shown.length){
+        list.innerHTML='<p class="empty">'+(filter==='all'?'当天暂无记录':'没有符合条件的记录')+'</p>';
+        if(filter!=='all'){
+            list.insertAdjacentHTML('beforeend','<button id="clearFilters" class="routine-link">查看全部</button>');
+            $('clearFilters').onclick=()=>change('all');
+        }
+    }
     // Track the previous start per category, independent of sorting and filters.
     const gaps=new Map();
     const key=r=>r.type==='feed'?'feed':axisKey(r);
@@ -1278,6 +1308,10 @@ function renderAxis(rows){
     const summary=$('axisSummary');
     if(combined()){
         summary.innerHTML=children.map((_,id)=>'<span>'+childName(id)+' '+shown.filter(x=>x.owner===id).length+' 条</span>').join('');
+        return;
+    }
+    if(keys.length>1||metrics.some(m=>m.key===filter)){
+        summary.textContent=(keys.length>1?'已筛选':choices.get(filter).name)+' · '+shown.length+' 条';
         return;
     }
     const ml=shown.reduce((n,x)=>n+(x.record.amount||0)*(x.lastMinute-Math.floor(Date.parse(x.record.at)/60000)+1),0);
@@ -1847,7 +1881,7 @@ function homeConfig(){
     return {items:[...routines.values()],migrated,pinnedMetrics,cards,styles,descending,hideGrowth:$('homeGrowth').hidden};
 }
 function captureChild(){
-    return {profile,records,localStorage,relatives,config:homeConfig(),order,folded};
+    return {profile,records,localStorage,relatives,preferences,config:homeConfig(),order,folded};
 }
 function makeTwin(copy){
     const items=[...initialRoutines,...activities.map(([id,name,,method])=>({id,name,method,symbol:id,frequency:'rare'}))];
@@ -1855,12 +1889,12 @@ function makeTwin(copy){
     let config=copy?structuredClone(homeConfig()):standard;
     let layout=copy?{order:[...order],folded:[...folded]}:{order:defaultOrder,folded:['growth','activity']};
     try{
-        config=JSON.parse(window.localStorage.getItem('twin-'+configKey))||config;
-        layout=JSON.parse(window.localStorage.getItem(storage+'twin-layout'))||layout;
+        config=JSON.parse((importedPreview?privatePrefs:window.localStorage).getItem('twin-'+configKey))||config;
+        layout=JSON.parse((importedPreview?privatePrefs:window.localStorage).getItem(storage+'twin-layout'))||layout;
     }catch{}
     try{
-        window.localStorage.setItem('twin-'+configKey,JSON.stringify(config));
-        window.localStorage.setItem(storage+'twin-layout',JSON.stringify(layout));
+        (importedPreview?privatePrefs:window.localStorage).setItem('twin-'+configKey,JSON.stringify(config));
+        (importedPreview?privatePrefs:window.localStorage).setItem(storage+'twin-layout',JSON.stringify(layout));
     }catch{}
     const diary=previewStorage();
     diary.setItem(sleepKey,ago(24));
@@ -1871,16 +1905,17 @@ function makeTwin(copy){
         {type:'feed',method:'母乳',milk:'母乳',side:'左侧',at:ago(219),endedAt:ago(208)},
         {type:'measurement',metric:'weight',value:4.5,detail:'体重 4.5 kg',at:ago(1500)}
     ];
-    return {profile:{name:'小满',gender:'男',birthDate:profile.birthDate},localStorage:diary,
+    return {preferences:{...defaultPreferences},profile:{name:'小满',gender:'男',birthDate:profile.birthDate},localStorage:diary,
         records:entries.map((r,i)=>({...r,id:'twin-sample-'+i})),relatives:[],config,
         order:[...layout.order],folded:new Set(layout.folded)};
 }
-function switchChild(id){
-    if(id===currentChild)return;
-    children[currentChild]=captureChild();
+function switchChild(id,reload=false){
+    if(id===currentChild&&!reload)return;
+    if(!reload)children[currentChild]=captureChild();
     currentChild=id;
     const next=children[id];
     ({profile,records,localStorage,relatives,order,folded}=next);
+    preferences=next.preferences||{...defaultPreferences};
     const config=next.config;
     for(const k of routines.keys()){
         delete label[k];
@@ -1891,7 +1926,7 @@ function switchChild(id){
     ({cards,styles,pinnedMetrics,descending,migrated}=config);
     $('homeGrowth').hidden=config.hideGrowth;
     if(!measures().has(trend.metric))trend.metric='feed';
-    if(!combined()&&!label[filter]&&!['measurement','nursing'].includes(filter))filter='all';
+
     $('toast').classList.remove('show');
     $('toast').replaceChildren();
     editingId=null;
@@ -1907,7 +1942,7 @@ function switchChild(id){
     updateTimerLabel();
     selectDate(selectedDate);
     $('dashboard').scrollTop=0;
-    if($('settingsView').classList.contains('active'))mine(personal);
+    if(!reload&&$('settingsView').classList.contains('active'))mine(personal);
 }
 function defaultPortrait(id){
     const svg=picture('baby').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
@@ -2097,7 +2132,7 @@ function changeScene(enable,copy=true){
 }
 function scenePicker(){
     let exists=!!children[1]||!!recall('twin-layout');
-    try{exists ||= !!window.localStorage.getItem('twin-'+configKey);}catch{}
+    try{exists ||= !!(importedPreview?privatePrefs:window.localStorage).getItem('twin-'+configKey);}catch{}
     sheet('切换演示场景',`<div id="scenes">
         <button data-scene="single" aria-pressed="${!twins}"><span>${portraitFor(0)}</span><b>单宝宝</b>${icon('checked')}</button>
         <button data-scene="twins" aria-pressed="${twins}"><span>${portraitFor(0)}<img alt="" src="${defaultPortrait(1)}"></span><b>双胞胎</b>${icon('checked')}</button>
@@ -2133,7 +2168,7 @@ function initChildren(){
         viewChild=value==='all'?'all':Number(value);
         remember('twinView',String(viewChild));
         if(value!=='all')switchChild(viewChild);
-        if(!combined()&&!label[filter]&&!['measurement','nursing'].includes(filter))filter='all';
+
         drawChildren();
         renderHistory();
     };
@@ -2209,6 +2244,60 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
 switchView(false);
 showPage('records');
 initChildren();
+function backupChild(child,index){
+    const store=child.localStorage;
+    const timers={side:store.getItem(timerKey+'-side')||'',breastfeeding:store.getItem(breastfeedingKey)==='true'};
+    for(const key of [...timed,...child.config.items.map(item=>item.id)]){
+        const start=store.getItem('little-days-active-'+key);
+        if(start||timed.includes(key))timers[key]=start;
+    }
+    return {profile:child.profile,records:child.records,avatar:store.getItem(avatarKey),timers,
+        preferences:child.preferences||preferences,config:child.config,order:child.order,folded:[...child.folded],
+        milestones:milestones.snapshot(index)};
+}
+function hydrate(d){
+    const store=previewStorage();
+    for(const [key,value] of Object.entries(d.timers)){
+        if(value&&key!=='side'&&key!=='breastfeeding')store.setItem('little-days-active-'+key,value);
+    }
+    if(d.timers.feed){
+        store.setItem(timerKey+'-side',d.timers.side);
+        store.setItem(breastfeedingKey,d.timers.breastfeeding?'true':'false');
+    }
+    if(d.avatar)store.setItem(avatarKey,d.avatar);
+    return {...d,localStorage:store,folded:new Set(d.folded),relatives:[]};
+}
+const openImport=diaryTransfer({
+    sheet,symbols,canUseTwins:true,activeIndex:()=>currentChild,
+    defaults:()=>({config:structuredClone(backupDefaults),order:defaultOrder,folded:['activity','growth'],milestones:[]}),
+    read(){
+        children[currentChild]=captureChild();
+        const diaries=children.slice(0,twins?2:1);
+        return {children:diaries.map(backupChild),appearance:$('appearance').value,size:$('textSize').value,nickname:$('nickname').textContent};
+    },
+    session:()=>({currentChild,viewChild,families:children.map(c=>c.relatives)}),
+    apply(data,context){
+        const diaries=data.children.map(hydrate);
+        if(context)diaries.forEach((d,i)=>d.relatives=context.families[i]);
+        importedPreview=true;
+        filter='all';
+        trend.metric='overview';
+        milestones.restore(data.children.map(d=>d.milestones));
+        children.splice(0,children.length,...diaries);
+        twins=diaries.length===2;
+        viewChild=context?.viewChild??(twins?'all':0);
+        switchChild(context?.currentChild??0,true);
+        drawFamily();
+        if(data.nickname)$('nickname').textContent=data.nickname;
+        $('appearance').value=data.appearance||'auto';
+        remember('appearance',$('appearance').value);setAppearance();
+        applyTextSize(data.size||'standard');
+        fillSettings();updateBabyIdentity();updateTimerLabel();
+        selectDate(dayAt(0));switchView(false);
+        if($('settingsView').classList.contains('active'))mine(prefs);
+        else showPage('records');
+    }
+});
 if(location.hash==='#settings')openPreferences();
 if(location.hash==='#growth')showMeasurement(metrics[1],selectedDate);
 if(location.hash==='#trends')$('week').click();

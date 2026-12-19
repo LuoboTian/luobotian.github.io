@@ -414,7 +414,17 @@ const milestones = (() => {
         filter='all';
         render();
     }
-    return {render,switchChild};
+    function snapshot(id){
+        return id===currentChild?items:diaries.get(id)?.items||samples();
+    }
+    function restore(lists){
+        diaries.clear();
+        currentChild=0;items=lists[0];filter='all';
+        previousBirthday=profile.birthDate;planBirthday=draftPlan=null;
+        if(lists[1])diaries.set(1,{items:lists[1]});
+        render();
+    }
+    return {render,switchChild,snapshot,restore};
 })();
 
 if (location.hash === '#milestones') showPage('milestones');

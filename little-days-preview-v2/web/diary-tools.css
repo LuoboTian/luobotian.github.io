@@ -1,0 +1,46 @@
+/* Fixed columns keep all five controls in place as selections change. */
+.inHistory #axisTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.83fr) minmax(0,1.66fr);gap:5px}
+#axisTools button[data-filter],#axisTools #axisMore,#axisTools #axisOrder{width:100%;padding:0;white-space:nowrap;min-width:0;font-size:min(.85rem,3.6vw);position:relative}
+#axisTools button:before{content:"";position:absolute;inset:-4px 0}
+#axisTools #axisOrder{text-align:right}
+#axisTools #axisMore{display:flex;align-items:center;justify-content:center;gap:3px;padding:0 5px}
+#axisMore span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#axisMore svg{width:14px;height:14px;transform:rotate(-90deg);flex:none}
+#axisTools #axisMore[aria-pressed=true]{background:var(--green);color:var(--paper)}
+#filterSheet .hint{margin:0}
+#filterSheet h3{font-size:.92rem;margin:18px 0 9px}
+.pickOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pickOptions button{background:var(--white);color:var(--ink);min-height:76px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;border:0;border-radius:16px;position:relative;padding:8px 4px;font:inherit;font-size:.87rem;overflow-wrap:anywhere}
+.pickOptions span{max-width:100%}
+.pickOptions .art,.pickOptions .line{width:32px;height:32px;color:var(--text)}
+.pickOptions i{position:absolute;top:7px;right:7px;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);font:600 11px/15px system-ui;color:transparent}
+.pickOptions [aria-pressed=true]{color:var(--text);background:var(--tone);box-shadow:inset 0 0 0 1.5px var(--text);font-weight:600}
+.pickOptions [aria-pressed=true] i{background:var(--text);color:var(--paper);border-color:transparent}
+#backdrop .sheet:has(#filterSheet,.dataPanel){padding:10px 16px calc(12px + env(safe-area-inset-bottom));max-height:88dvh;overscroll-behavior:contain}
+#backdrop:has(#filterSheet,.dataPanel){align-items:flex-end}
+.filterActions{position:sticky;bottom:calc(-12px - env(safe-area-inset-bottom));margin:12px 0 calc(-12px - env(safe-area-inset-bottom));display:flex;gap:10px;background:var(--paper);padding:12px 0 calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.filterActions button{margin:0;min-height:46px}
+#resetFilter{border:0;background:var(--green-light);color:var(--green);border-radius:14px;font:inherit;width:40%}
+#preferences .dataSettings .pref-row>span{display:flex;flex-direction:column;gap:3px;margin:0;color:var(--ink);font-size:1rem}
+#preferences .dataSettings small{font-size:.8rem;color:var(--muted)}
+#preferences .dataSettings .pref-row{min-height:66px}
+#preferences .dataSettings i{margin-left:auto}
+#preferences #rollbackOpen[hidden],.dataPanel [hidden]{display:none}
+.dataPanel h3{font-size:1.08rem;margin:10px 0 6px;overflow-wrap:anywhere}
+.dataPanel p,.dataPanel small{display:block;margin:9px 0 14px;font-size:.86rem;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+.dataPanel small{font-size:.78rem;margin:10px 0 2px;text-align:center}
+.dataGrid,.importModes,.dataSelect{background:var(--white);border-radius:16px;padding:0 15px;margin:12px 0;font-size:.93rem}
+.dataGrid>div,.dataSelect,.importModes label{display:flex;align-items:center;gap:10px;min-height:44px}
+.dataGrid>div+div,.importModes label+label{border-top:1px solid var(--line)}
+.dataGrid>div>:first-child{flex:1;overflow-wrap:anywhere}
+.dataGrid b:not(:first-child){width:20%;text-align:right;color:var(--green);font-variant-numeric:tabular-nums;font-weight:580}
+.dataPanel .warn,#importError{color:#b54f45}
+.night :is(.dataPanel .warn,#importError){color:#ffaea4}
+.dataPanel .save{margin:0}
+.dataPanel .save:disabled{opacity:.46}
+.dataSelect select{margin-left:auto;max-width:52%;font:inherit;background:none;border:none;color:var(--green)}
+.importModes input{width:19px;height:19px;accent-color:var(--green);margin:0}
+.fileSelect{position:relative;display:block;background:var(--green);color:var(--paper);text-align:center;border-radius:14px;padding:14px;font-weight:600}
+.fileSelect input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.fileSelect:focus-within{outline:2px solid var(--green);outline-offset:3px}
+@media(max-width:365px){.inHistory #axisTools{gap:3px}#axisTools #axisMore{gap:1px;padding-inline:3px}.pickOptions button{min-height:68px;font-size:.81rem}}

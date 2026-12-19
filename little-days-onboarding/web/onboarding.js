@@ -1,9 +1,9 @@
 // This module only collects a draft. The diary owns the final commit.
-function startOnboarding({today, picture, label, theme, finish, backup}){
+function startOnboarding({today, picture, label, theme, finish, openImport}){
     const $=id=>document.getElementById(id);
     const dialog=$('onboard');
-    const steps=['introProfile','introItems','introBackup'];
-    const titles=['welcomeTitle','itemsTitle','backupTitle'];
+    const steps=['introProfile','introItems'];
+    const titles=['welcomeTitle','itemsTitle'];
     const progress=dialog.querySelector('.progress');
     function show(step){
         steps.forEach((id,i)=>$(id).hidden=i!==step);
@@ -36,7 +36,7 @@ function startOnboarding({today, picture, label, theme, finish, backup}){
         dialog.close();
         finish(data);
     }
-    $('introBack').onclick=$('cancelBackup').onclick=()=>show(0);
+    $('introBack').onclick=()=>show(0);
     $('introSkip').onclick=()=>commit({profile:dialog.dataset.step==='1'?draft:null});
     dialog.oncancel=e=>{e.preventDefault();if(dialog.dataset.step!=='0')show(0);};
     let draft;
@@ -50,11 +50,7 @@ function startOnboarding({today, picture, label, theme, finish, backup}){
         const cards=[...e.target.querySelectorAll('input:checked')].map(el=>el.value);
         commit({profile:draft,cards});
     };
-    $('introRestore').onclick=()=>{
-        $('backupData').innerHTML='<p>宝宝昵称<b>'+backup.profile.name+'</b></p><p>出生日期<b>'+backup.profile.birthDate+'</b></p><p>日常记录<b>'+backup.records.length+' 条</b></p>';
-        show(2);
-    };
-    $('tryBackup').onclick=()=>commit(backup);
+    $('introRestore').onclick=()=>{dialog.close();openImport(true);};
     dialog.showModal();
     show(0);
 }

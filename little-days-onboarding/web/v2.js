@@ -80,6 +80,7 @@ function switchView(value){
     renderHistory();
 }
 
+let importedPreview=false;
 const storage='yuandian-compare-';
 function remember(key,value){
     try{localStorage.setItem(storage+key,value);}catch{showToast('仅本次生效');}
@@ -724,6 +725,8 @@ const configKey='yuandian-preview-items-compare-v2';
 let migrated=false,pinnedMetrics=[];
 let styles={},filter='all',descending=true;
 cards=[...defaults];
+const backupDefaults={items:[...routines.values(),...activities.map(([id,name,,method])=>({id,name,method,symbol:id,frequency:'rare',daily:false}))],
+    migrated:true,cards:[...defaults,...activities.map(([id])=>id)],styles:{},pinnedMetrics:[],descending:true,hideGrowth:false};
 try{
     const saved=JSON.parse(localStorage.getItem(configKey));
     if(saved){
@@ -1169,20 +1172,41 @@ function axisKey(r){
     if(r.type==='feed')return feedKind(r);
     return r.type;
 }
-function renderAxis(rows){
-    const tools=$('axisTools'),list=$('historyContent');
-    const extra={...label,nursing:'母乳亲喂',measurement:'生长测量'};
-    for(const k of ['feed','sleep'])delete extra[k];
-    tools.innerHTML=['all','feed','sleep'].map((k,i)=>`<button data-filter="${k}" aria-pressed="${filter===k}">${['全部','喂养','睡觉'][i]}</button>`).join('')+
-        `<select id="axisMore" aria-label="更多事项"><option value="all">更多</option>${Object.entries(extra).map(([k,v])=>`<option value="${k}" ${filter===k?'selected':''}>${v}</option>`).join('')}</select><button id="axisOrder">${descending?'↓ 最新在前':'↑ 最早在前'}</button>`;
-    function change(k){
-        filter=k;renderAxis(rows);list.scrollTop=$('dayScroll').scrollTop=0;
+function filterOptions(){
+    const choices=new Map();
+    const sources=[{records,cards,items:[...routines.values()]}];
+    for(const source of sources){
+        const add=(key,name,section,symbol=key)=>{
+            if(choices.has(key))return;
+            const k=key==='nursing'?'feed':key;
+            const t=theme(k);
+            const image=metrics.some(m=>m.key===key)?icon(key):picture(art[t.symbol]?t.symbol:art[symbol]?symbol:'heart');
+            choices.set(key,{name,section,image,css:t.css});
+        };
+        for(const key of ['nursing','expressed','bottle'])add(key,label[key==='nursing'?'feed':key],'喂养方式');
+        for(const key of ['sleep','stool','pee','tummy'])add(key,label[key],'日常记录');
+        const used=new Set(source.records.map(r=>r.routineId));
+        for(const item of source.items){
+            if(source.cards.includes(item.id)||used.has(item.id))
+                add(item.id,item.name,item.daily?'每日护理':item.frequency==='rare'?'日常活动':'日常记录',item.symbol);
+        }
+        for(const r of source.records)if(r.type==='routine'&&!choices.has(r.routineId))
+            add(r.routineId,r.detail||'历史事项','日常活动',r.symbol);
+        for(const m of metrics)add(m.key,m.name,'生长测量');
     }
-    tools.querySelectorAll('[data-filter]').forEach(btn=>btn.onclick=()=>change(btn.dataset.filter));
-    $('axisMore').onchange=e=>change(e.target.value);
-    $('axisOrder').onclick=()=>{descending=!descending;saveSettings();change(filter);};
-    $('axisMore').title=extra[filter]||'更多';
-    const shown=rows.filter(({record:r})=>filter==='all'||matches(filter,r)||axisKey(r)===filter);
+    return choices;
+}
+function renderAxis(rows){
+    const list=$('historyContent'),choices=filterOptions();
+    if(!['all','feed','sleep'].includes(filter))filter=filter.split('|').filter(k=>choices.has(k)).join('|')||'all';
+    function change(k){
+        filter=k;renderHistory();list.scrollTop=$('dayScroll').scrollTop=0;
+    }
+    timelineFilters({filter,select:change,choices,descending,icon,sheet,sort:()=>{
+        descending=!descending;saveSettings();change(filter);
+    }});
+    const keys=filter.split('|');
+    const shown=rows.filter(({record:r})=>keys.some(k=>k==='all'||matches(k,r)||r.routineId===k||r.metric===k));
     list.replaceChildren();
     one('.day-stats').classList.toggle('noData',!shown.length);
     if(!shown.length){
@@ -1230,6 +1254,10 @@ function renderAxis(rows){
         list.append(btn);
     }
     const summary=$('axisSummary');
+    if(keys.length>1||metrics.some(m=>m.key===filter)){
+        summary.textContent=(keys.length>1?'已筛选':choices.get(filter).name)+' · '+shown.length+' 条';
+        return;
+    }
     const ml=shown.reduce((n,x)=>n+(x.record.amount||0)*(x.lastMinute-Math.floor(Date.parse(x.record.at)/60000)+1),0);
     if(filter==='all'||filter==='feed'){
         const total=document.createElement('button');
@@ -1637,27 +1665,72 @@ showPage('records');
 if(location.hash==='#settings')openPreferences();
 $('sceneMenu').onclick=()=>{
     sheet('切换演示场景',`<div id="firstScenes">
-        <a href="./?review=24">首次安装</a><a href="./?review=24&scene=empty">空数据首页</a>
-        <a href="../little-days-preview-v2/?review=23&scene=single">单宝宝 · 已有记录</a>
-        <a href="../little-days-preview-v2/?review=23&scene=twins">双胞胎 · 已有记录</a>
-        <p class="hint">切换场景或刷新会重置本次演示。版本 1.1.4</p></div>`);
+        <a href="./?review=25">首次安装</a><a href="./?review=25&scene=empty">空数据首页</a>
+        <a href="../little-days-preview-v2/?review=25&scene=single">单宝宝 · 已有记录</a>
+        <a href="../little-days-preview-v2/?review=25&scene=twins">双胞胎 · 已有记录</a>
+        <p class="hint">切换场景或刷新会重置本次演示。版本 1.1.5</p></div>`);
 };
-function finish({profile:info,cards:choice,records:restored}){
+function finish({profile:info,cards:choice}){
     if(info)profile={...info};
     if(choice)cards=[...new Set([...choice,...activities.map(([id])=>id)])];
-    if(restored)records=restored;
     updateBabyIdentity();fillSettings();saveSettings();persist();showPage('records');
-    if(restored)showToast('已恢复示例备份');
 }
+function backupChild(child,index){
+    const store=child.localStorage;
+    const timers={side:store.getItem(timerKey+'-side')||'',breastfeeding:store.getItem(breastfeedingKey)==='true'};
+    for(const key of [...timed,...child.config.items.map(item=>item.id)]){
+        const start=store.getItem('little-days-active-'+key);
+        if(start||timed.includes(key))timers[key]=start;
+    }
+    return {profile:child.profile,records:child.records,avatar:store.getItem(avatarKey),timers,
+        preferences:child.preferences||preferences,config:child.config,order:child.order,folded:[...child.folded],
+        milestones:milestones.snapshot(index)};
+}
+function hydrate(d){
+    const store=previewStorage();
+    for(const [key,value] of Object.entries(d.timers)){
+        if(value&&key!=='side'&&key!=='breastfeeding')store.setItem('little-days-active-'+key,value);
+    }
+    if(d.timers.feed){
+        store.setItem(timerKey+'-side',d.timers.side);
+        store.setItem(breastfeedingKey,d.timers.breastfeeding?'true':'false');
+    }
+    if(d.avatar)store.setItem(avatarKey,d.avatar);
+    return {...d,localStorage:store,folded:new Set(d.folded),relatives:[]};
+}
+const openImport=diaryTransfer({
+    sheet,symbols,canUseTwins:false,activeIndex:()=>0,
+    defaults:()=>({config:structuredClone(backupDefaults),order:defaultOrder,folded:['activity','growth'],milestones:[]}),
+    read(){
+        const config={items:[...routines.values()],migrated,pinnedMetrics,cards,styles,descending,hideGrowth:$('homeGrowth').hidden};
+        const diaries=[{profile,records,localStorage,preferences,config,order,folded}];
+        return {children:diaries.map(backupChild),appearance:$('appearance').value,size:$('textSize').value,nickname:$('nickname').textContent};
+    },
+    apply(data){
+        const diaries=data.children.map(hydrate);
+        importedPreview=true;
+        filter='all';
+        trend.metric='overview';
+        milestones.restore(data.children.map(d=>d.milestones));
+        const first=diaries[0];
+        ({profile,records,localStorage,preferences,order,folded}=first);
+        for(const k of routines.keys()){delete label[k];if(!symbols[k])delete art[k];}
+        routines.clear();
+        first.config.items.forEach(storeRoutine);
+        ({cards,styles,pinnedMetrics,descending,migrated}=first.config);
+        $('homeGrowth').hidden=first.config.hideGrowth;
+        arrangeHome();renderAvatar(first.avatar);
+        if(data.nickname)$('nickname').textContent=data.nickname;
+        $('appearance').value=data.appearance||'auto';
+        remember('appearance',$('appearance').value);setAppearance();
+        applyTextSize(data.size||'standard');
+        fillSettings();updateBabyIdentity();updateTimerLabel();
+        selectDate(dayAt(0));switchView(false);
+        if($('settingsView').classList.contains('active'))mine(prefs);
+        else showPage('records');
+    }
+});
 if(location.hash!=='#settings'&&new URLSearchParams(location.search).get('scene')!=='empty'){
-    const backup={
-        profile:{name:'小禾',birthDate:dayAt(-35),gender:'女'},
-        cards:['bottle','sleep','stool','tummy'],
-        records:[
-            {id:'sample-sleep',type:'sleep',at:ago(125),minutes:60},
-            {id:'sample-bottle',type:'feed',method:'奶瓶',milk:'配方奶',amount:80,at:ago(42)}
-        ]
-    };
-    startOnboarding({today:dayAt(0),label,picture,theme,finish,backup});
+    startOnboarding({today:dayAt(0),label,picture,theme,finish,openImport});
 }
 })();

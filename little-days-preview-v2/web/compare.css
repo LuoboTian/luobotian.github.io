@@ -261,12 +261,10 @@ html.night{
  #tiles .record-heading b{font-size:.86rem}
  #tiles .record-copy small{font-size:.71rem}
 }
-#axisTools #axisMore:has(option:checked:not([value=all])){width:6.8em}
 #axisSummary{display:flex;flex-wrap:wrap;gap:3px 8px}
 #axisSummary span{white-space:nowrap}
 @media(max-width:365px){
  #axisTools:has(option:checked:not([value=all])) button[data-filter]{padding-inline:4px}
- #axisTools #axisMore:has(option:checked:not([value=all])){padding-inline:3px;width:6.5em}
  #tiles .record-row.sleep .record-copy small{font-size:.7rem}
 }
 

@@ -256,7 +256,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="../little-days-preview-v2/web/milestones.css">
-<link rel="stylesheet" href="../little-days-preview-v2/web/v2.css?compare=24"><link rel="stylesheet" href="../little-days-preview-v2/web/compare.css?compare=24"><link rel="stylesheet" href="./web/onboarding.css?v=24"></head>
+<link rel="stylesheet" href="../little-days-preview-v2/web/v2.css?compare=25"><link rel="stylesheet" href="../little-days-preview-v2/web/compare.css?compare=25"><link rel="stylesheet" href="./web/onboarding.css?v=25"><link rel="stylesheet" href="../little-days-preview-v2/web/diary-tools.css?v=25"></head>
 <body><dialog id="onboard" aria-labelledby="welcomeTitle">
   <div class="introWrap">
     <div class="introBar">
@@ -306,18 +306,13 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
       <div id="itemChoices"></div>
       <div class="introBottom"><button class="introMain" id="introDone">开始记录</button></div>
     </form>
-    <section id="introBackup" hidden>
-      <h1 id="backupTitle">从备份恢复</h1>
-      <p class="introLead">仅用示例备份演示，不会读取手机文件。</p>
-      <div id="backupData" class="introFields"></div>
-      <div class="introBottom"><button class="introMain" id="tryBackup">恢复示例备份</button><button id="cancelBackup">返回填写资料</button></div>
-    </section>
+
   </div>
 </dialog>
 <main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<button class="version" id="sceneMenu">1.1.4</button></div>
+<button class="version" id="sceneMenu">1.1.5</button></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -369,6 +364,10 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 <h3>帮助与反馈</h3><div class="pref-list">
 <a class="pref-row" href="https://xhslink.com/o/9sDAjPCklpa" target="_blank" rel="noopener noreferrer">意见反馈<span>小红书</span><i aria-hidden="true">↗</i></a>
 <a class="pref-row" href="mailto:sxjctian@163.com">邮件联系<span>sxjctian@163.com</span><i aria-hidden="true">↗</i></a></div>
+<h3>数据管理</h3><div class="pref-list dataSettings">
+<button class="pref-row" id="backupOpen"><span>数据备份<small id="backupStamp">导出本地 JSON 文件</small></span><i>›</i></button>
+<button class="pref-row" id="importOpen"><span>数据导入<small>从备份文件恢复</small></span><i>›</i></button>
+<button class="pref-row" id="rollbackOpen" hidden>恢复导入前的数据<i>›</i></button></div>
 <h3>关于</h3><div class="pref-list">
 <button class="pref-row" onclick="document.getElementById('privacySheet').showModal()">隐私政策<i aria-hidden="true">›</i></button>
 <div class="pref-row">用户协议<span>暂未提供</span></div>
@@ -454,7 +453,7 @@ function previewStorage() {
         removeItem: key => values.delete(key)
     };
 }
-const localStorage = previewStorage();
+let localStorage = previewStorage();
 </script>
 <script>
 const KEY='xiaorizi-mvp-records-v1',PROFILE_KEY='xiaorizi-mvp-profile-v1',PREFS_KEY='xiaorizi-mvp-preferences-v1';
@@ -1163,7 +1162,7 @@ if(editingId){
 }else records.push(r);
 persist();closeSheet();selectDate(dateKey(r.at));showToast(original?'已保存修改':'已添加记录');if(!original)window.previewSaved?.(r);
 }
-function closeSheet(){document.getElementById('backdrop').classList.remove('show');editingId=null;}
+function closeSheet(){window.dispatchEvent(new Event("diary-close"));document.getElementById('backdrop').classList.remove('show');editingId=null;}
 function deleteRecord(){
     removeWithUndo(records.find(r=>r.id===editingId));
 }
@@ -1351,8 +1350,9 @@ function writeDiaryValues(values, failureMessage){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showToast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2200)}
 load();</script>
-<script src="./web/onboarding.js?v=24"></script>
-<script src="./web/milestones.js?v=24"></script>
+<script src="./web/onboarding.js?v=25"></script>
+<script src="./web/milestones.js?v=25"></script>
 <script src="../little-days-preview-v2/web/who-infant.js"></script>
-<script src="./web/v2.js?compare=24"></script>
+<script src="../little-days-preview-v2/web/diary-tools.js?v=25"></script>
+<script src="./web/v2.js?compare=25"></script>
 </body></html>
