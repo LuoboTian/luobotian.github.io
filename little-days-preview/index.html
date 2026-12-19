@@ -270,11 +270,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?who=1"></head>
+<link rel="stylesheet" href="./web/v2.css?timeline=8"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<span class="version">1.0.69</span></div>
+<span class="version">1.0.70</span></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -742,7 +742,7 @@ function activeSleep(){
 function renderHistory(){
     const rows = timelineRows(records.filter(r => dateKey(r.at) === selectedDate).sort((a,b) => Date.parse(a.at)-Date.parse(b.at)));
     renderDayStats(rows);
-    window.updatePreviewCards?.(rows);
+    if(window.updatePreviewCards?.(rows))return;
     const nap=activeSleep();
     if(nap && [dateKey(nap),dateKey(now())].includes(selectedDate)){
         const index=rows.findIndex(row=>Date.parse(row.record.at)>Date.parse(nap));
@@ -1314,5 +1314,5 @@ function showToast(s){let e=document.getElementById('toast');e.textContent=s;e.c
 load();</script>
 <script src="./web/milestones.js"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/v2.js?who=1"></script>
+<script src="./web/v2.js?timeline=8"></script>
 </body></html>
