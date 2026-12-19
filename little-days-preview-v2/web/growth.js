@@ -18,28 +18,159 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         const days=ordinal(day)-ordinal(count?target(birth,count):birth);
         return (count?count+'个月':'')+(days||!count?days+'天':'');
     }
+    let archiveMode='all';
+    const reportNames={checkup:'体检报告',visit:'就诊资料',vaccine:'接种凭证',other:'照片'};
+    const titleFor=m=>m.title||'成长瞬间';
+    function gallery(pics){
+        const strip=document.createElement('div');
+        strip.className='gImages';
+        pics.forEach((src,i)=>{
+            const b=document.createElement('button');
+            b.innerHTML='<img loading="lazy" alt="查看照片">';
+            b.firstChild.src=src;b.onclick=()=>viewPhoto(pics,i);
+            strip.append(b);
+        });
+        return strip;
+    }
+    function viewPhoto(pics,index){
+        const dialog=$('photoViewer'),strip=$('photoStrip'),counter=dialog.querySelector('output');
+        strip.replaceChildren(...pics.map(src=>{
+            const frame=document.createElement('div'),img=new Image();
+            img.alt='点按放大或缩小照片';img.src=src;frame.append(img);
+            img.onclick=()=>frame.classList.toggle('zoomed');
+            return frame;
+        }));
+        dialog.showModal();
+        strip.scrollLeft=index*strip.clientWidth;
+        strip.onscroll=()=>counter.textContent=(1+Math.round(strip.scrollLeft/strip.clientWidth))+' / '+pics.length;
+        strip.onscroll();
+        dialog.querySelector('button').onclick=()=>dialog.close();
+    }
+    function detail(m){
+        const dlg=$('growthDetail'),body=$('detailBody'),done=m.status==='done';
+        const state={done:'已完成',skip:'已跳过',booked:'已预约',pending:'待预约'}[m.status];
+        $('gDetailTitle').textContent=m.story?'成长瞬间':done?'记录详情':'安排详情';
+        body.innerHTML='<small>'+esc(profile.name)+' · '+(m.story?age(m.day):state)+'</small><h2>'+esc(titleFor(m))+'</h2>';
+        const field=(k,v)=>v?'<div><span>'+k+'</span><b>'+esc(v)+'</b></div>':'';
+        body.innerHTML+='<section class="gFacts">'+field(done?'日期':m.status==='pending'?'参考日期':'预约日期',when(m,true))+
+            field('地点',m.place)+field('剂次',m.dose)+
+            (done||m.status==='skip'?'':field('提醒',m.reminder==='off'?'不提醒':m.reminder==='0'?'当天 08:00':'前一天 20:00'))+'</section>';
+        if(m.note){const note=document.createElement('p');note.textContent=m.note;body.append(note);}
+        function action(kind){dlg.close();if(m.story)story(m);else edit(m,kind);}
+        $('editDetail').onclick=()=>action('edit');
+        if(!done&&m.pack.length){
+            const group=document.createElement('section');
+            group.className='gChecklist';
+            const heading=document.createElement('h3');
+            const count=()=>heading.textContent='出门清单 · '+(m.pack.length-missing(m.pack).length)+' / '+m.pack.length;
+            count();group.append(heading);
+            m.pack.forEach(row=>{
+                const label=document.createElement('label'),box=document.createElement('input');
+                box.type='checkbox';box.checked=row.packed;
+                box.onchange=()=>{row.packed=box.checked;count();save();render();};
+                label.append(box,row.label);group.append(label);
+            });
+            body.append(group);
+        }
+        if(done&&m.type==='checkup'){
+            const api=window.checkupReadings;
+            const values=api.metrics.map(metric=>{
+                const v=api.get(metric,m.day)??m.readings?.[metric.key];
+                return v==null?'':field(metric.name,v+' '+metric.unit);
+            }).join('');
+            if(values)body.insertAdjacentHTML('beforeend','<b>当天测量</b><section class="gFacts">'+values+'</section>');
+        }
+        const reportName=reportNames[m.type];
+        function files(label,pics,canAdd){
+            if(!pics.length&&!canAdd)return;
+            const header=document.createElement('div');
+            header.className='fileHead';
+            header.innerHTML='<b>'+label+'</b>';
+            if(canAdd){
+                const btn=document.createElement('button');
+                btn.textContent=pics.length?'管理照片':'＋ 补传';
+                btn.onclick=()=>{
+                    const panel=$('manageFiles'),submit=$('saveFiles');
+                    $('filesHeading').textContent=label;
+                    $('filesContext').textContent=profile.name+' · '+m.title+' · '+m.day;
+                    const draft=photoPicker($('fileDraft'),{photos:pics},submit);
+                    submit.onclick=()=>{
+                        if(label==='预约凭证')m.photos=draft;else m.reports=draft;
+                        save();panel.close();dlg.close();render();detail(m);
+                    };
+                    panel.showModal();
+                };
+                header.append(btn);
+            }
+            const grid=gallery(pics);
+            grid.classList.add('documentThumbs');
+            body.append(header,grid);
+        }
+        if(m.story)body.append(gallery(photos(m)));
+        else{
+            if(done)files(reportName,m.reports||[],true);
+            files('预约凭证',photos(m),!done||photos(m).length>0);
+        }
+        if(!done){
+            const actions=document.createElement('div');
+            actions.className='gActions';
+            actions.innerHTML='<button id="gMove">'+(m.status==='booked'?'改期':m.status==='skip'?'重新预约':'确认预约')+'</button><button id="gFinish">标记完成</button>';
+            actions.firstChild.onclick=()=>action('move');
+            actions.lastChild.onclick=()=>action('complete');
+            body.append(actions);
+        }
+        dlg.showModal();dlg.scrollTop=0;
+    }
+    function drawArchive(items){
+        const root=$('medicalArchive');
+        const all=items.filter(m=>m.status==='done'&&health(m)).sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time));
+        const labels={all:'全部',vaccine:'疫苗',checkup:'体检',visit:'复诊'};
+        const filtered=k=>all.filter(m=>k==='all'||k===m.type);
+        root.innerHTML='<div class="gHeading"><h2>健康档案</h2><button id="archiveAdd">＋ 补记</button></div><small>'+esc(profile.name)+' · '+age(today())+'</small>'+
+            '<div class="gModes">'+Object.entries(labels).map(([k,v])=>'<button data-kind="'+k+'" aria-pressed="'+(k===archiveMode)+'">'+v+' '+filtered(k).length+'</button>').join('')+'</div>';
+        $('archiveAdd').onclick=()=>$('logPast').click();
+        root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{archiveMode=b.dataset.kind;drawArchive(items);});
+        let month='';
+        for(const m of filtered(archiveMode)){
+            if(month!==m.day.slice(0,7)){
+                month=m.day.slice(0,7);
+                root.insertAdjacentHTML('beforeend','<h3>'+month.slice(0,4)+'年'+Number(month.slice(5))+'月</h3>');
+            }
+            const b=document.createElement('button');
+            b.className='archiveRow';
+            const n=m.reports?.length||0;
+            b.innerHTML=icon(types[m.type][2])+'<span><b>'+esc(m.title)+'</b><small>'+m.day.slice(5).replace('-','/')+(m.place?' · '+esc(m.place):'')+'</small></span><small>'+(n?reportNames[m.type]+' '+n+' 张 ':'')+'›</small>';
+            b.onclick=()=>detail(m);root.append(b);
+        }
+        if(!month)root.insertAdjacentHTML('beforeend','<p>暂无记录，完成后会自动归档。</p>');
+    }
     function draw(items){
         const hub=$('growthHub');
         if(!hub)return;
+        if($('milestonesView').classList.contains('archive'))drawArchive(items);
         $('growthTitle').textContent=(profile.name||'宝宝')+'的成长';
         $('growthAge').textContent=age(today())?age(today())+' · 出生第 '+(ordinal(today())-ordinal(profile.birthDate)+1)+' 天':'成长日记';
         const open=items.filter(m=>['pending','booked'].includes(m.status)).sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
         const upcoming=open.find(m=>m.day>=today())||open.at(-1);
         const late=open.filter(m=>m.day<today()).length;
+        const nearby=open.filter(m=>m!==upcoming&&m.day>=today()&&ordinal(m.day)-ordinal(today())<=7).slice(0,2);
         const shortcuts=[['vaccine',icon(types.vaccine[2]),'疫苗接种'],['checkup',icon(types.checkup[2]),'儿童体检'],['health',archive,'健康档案']];
         $('allDays').textContent=late?'待核对 '+late+' · 全部 ›':'全部安排 ›';
         hub.innerHTML=(upcoming?appointment(upcoming):'<button id="emptyPlan">暂无近期安排，按生日选择参考计划 ›</button>')+
+            nearby.map((m,i)=>'<button class="gSoon" data-soon="'+i+'">'+icon(types[m.type][2])+'<span>'+esc(m.title)+'</span><small>'+when({day:m.day}).split('  ')[0]+' ›</small></button>').join('')+
             '<div class="gLinks">'+shortcuts.map(([k,image,title])=>'<button data-link="'+k+'">'+image+title+'</button>').join('')+'</div>'+
-            '<div class="gHeading"><h3>'+(mode==='health'?'健康档案':'成长足迹')+'</h3><button id="storyAdd">'+album+'记瞬间</button></div>'+
+            '<div class="gHeading"><h3>成长足迹</h3><button id="storyAdd">'+album+'记瞬间</button></div>'+
             '<div class="gModes">'+Object.entries(modes).map(([key,title])=>'<button data-mode="'+key+'" aria-pressed="'+(mode===key)+'">'+title+'</button>').join('')+'</div><div id="gFeed"></div>';
+        hub.querySelectorAll('[data-soon]').forEach(b=>b.onclick=()=>detail(nearby[b.dataset.soon]));
         if(upcoming){
-            $('gDetails').onclick=()=>edit(upcoming);
-            $('gPack').onclick=()=>edit(upcoming,true);
-            $('gDone').onclick=()=>edit(upcoming,false,false,true);
+            $('gDetails').onclick=()=>detail(upcoming);
+            $('gPack').onclick=()=>detail(upcoming);
+            $('gDone').onclick=()=>edit(upcoming,'complete');
         }else $('emptyPlan').onclick=showPlan;
         hub.querySelectorAll('[data-link]').forEach(b=>b.onclick=()=>{
             if(b.dataset.link==='health'){
-                mode='health';render();$('growthHub').querySelector('.gHeading').scrollIntoView({block:'start'});
+                archiveMode='all';$('milestonesView').classList.add('archive');drawArchive(items);
+                document.querySelector('.diary-content').scrollTop=0;window.scrollTo(0,0);
             }else window.openGrowthList(b.dataset.link);
         });
         $('storyAdd').onclick=()=>story();
@@ -48,25 +179,20 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             .sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time));
         const feed=$('gFeed');
         for(const m of events){
-            const row=document.createElement('article'),pics=photos(m);
+            const row=document.createElement('article'),pics=m.story?photos(m):m.reports||[];
             const stamp=when({day:m.day}).split('  ')[0];
             row.className=health(m)?'gHealth':'gLife';
             row.innerHTML='<button class="gText"><small>'+stamp+(age(m.day)?' · '+age(m.day):'')+
-                '<em>'+(m.story?'瞬间':types[m.type][0])+' ›</em></small><b>'+esc(m.title)+'</b>'+
+                '<em>'+(m.story?'瞬间':types[m.type][0])+' ›</em></small><b>'+esc(titleFor(m))+'</b>'+
                 (m.note?'<span>'+esc(m.note)+'</span>':'')+'</button>';
-            row.firstChild.onclick=()=>m.story?story(m):edit(m);
-            if(pics.length){
-                const strip=document.createElement('div');
-                strip.className='gImages';
-                pics.forEach(src=>{
-                    const b=document.createElement('button');
-                    b.innerHTML='<img loading="lazy" alt="查看照片">';
-                    b.firstChild.src=src;
-                    b.onclick=()=>{$('photoViewer').querySelector('img').src=src;$('photoViewer').showModal();};
-                    strip.append(b);
-                });
-                row.append(strip);
-            }
+            row.firstChild.onclick=()=>detail(m);
+            if(pics.length&&health(m)){
+                const attachment=document.createElement('button');
+                attachment.className='gAttachment';
+                attachment.textContent=reportNames[m.type]+' · '+pics.length+' 张 ›';
+                attachment.onclick=()=>viewPhoto(pics,0);
+                row.append(attachment);
+            }else if(pics.length)row.append(gallery(pics));
             feed.append(row);
         }
         if(!events.length)feed.innerHTML='<p>'+(mode==='health'?'完成体检、接种或复诊后，会自动出现在这里。':'还没有这类足迹。')+'</p>';
@@ -75,14 +201,14 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         const pending=m.status==='pending',packed=m.pack.length-missing(m.pack).length;
         return '<div class="gNext"><button id="gDetails"><span>'+calendar+(pending?'待预约 · ':'')+countdown(m)+'<i>›</i></span>'+
             '<strong>'+esc(m.title)+'</strong><time>'+(pending?'参考日期 · ':'')+when(m)+'</time>'+
-            (m.note?'<small>'+esc(m.note)+'</small>':'')+'</button>'+
+            (m.place||m.note?'<small>'+esc(m.place||m.note)+'</small>':'')+'</button>'+
             '<div><button id="gPack">'+(m.pack.length?'出门清单 '+packed+'/'+m.pack.length:'准备物品')+' ›</button><button id="gDone">'+check+'标记完成</button></div></div>';
     }
-    $('photoViewer').onclick=()=>$('photoViewer').close();
+
     function photoPicker(host,item,saveButton){
         const draft=[...photos(item)];
-        host.innerHTML='<div class="gThumbs"></div><label class="gPick">＋ 添加照片<input type="file" accept="image/*" multiple></label><p>最多 6 张。'+(keep()===null?'导入预览仅在本页有效，请先导出备份。':keep()?'已开启本机保留。':'刷新后清空，可在「全部安排」底部开启本机保留。')+'</p>';
-        const input=host.querySelector('input'),strip=host.firstChild;
+        host.innerHTML=(host.id==='healthPhotos'?'<b></b>':'')+'<div class="gThumbs"></div><label class="gPick">＋ 添加照片<input type="file" accept="image/*" multiple></label><p>最多 6 张。'+(keep()===null?'导入预览仅在本页有效，请先导出备份。':keep()?'已开启本机保留。':'刷新后清空，可在「全部安排」底部开启本机保留。')+'</p>';
+        const input=host.querySelector('input'),strip=host.querySelector('.gThumbs');
         function paint(){
             input.parentElement.hidden=draft.length>=6;
             strip.replaceChildren();
@@ -90,8 +216,14 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
                 const b=document.createElement('button');
                 b.type='button';b.ariaLabel='移除第 '+(i+1)+' 张照片';
                 b.innerHTML='<img alt=""><span>×</span>';b.firstChild.src=src;
+                const swap=delta=>{const j=i+delta;[draft[i],draft[j]]=[draft[j],draft[i]];paint();};
+                const tile=document.createElement('div');tile.append(b);
+                for(const [delta,label] of [[-1,'前移'],[1,'后移']]){
+                    if(!draft[i+delta])continue;
+                    const move=document.createElement('button');move.type='button';move.textContent=label;move.onclick=()=>swap(delta);tile.append(move);
+                }
                 b.onclick=()=>{draft.splice(i,1);paint();};
-                strip.append(b);
+                strip.append(tile);
             });
         }
         saveButton.disabled=false;
@@ -139,7 +271,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         $('removeStory').onclick=()=>{if(confirm('删除这条成长瞬间和照片？')){remove(item);save();dialog.close();render();}};
         $('storyForm').onsubmit=e=>{
             e.preventDefault();
-            if(!title.value.trim()){title.focus();return;}
+            if(!title.value.trim()&&!note.value.trim()&&!draft.length){alert('请写下文字或添加一张照片');return;}
             const m={title:title.value.trim(),note:note.value.trim(),day:date.value,photos:draft};
             if(item)Object.assign(item,m);
             else add({...m,id:crypto.randomUUID(),story:true,type:'other',status:'done',time:'',pack:[]});
@@ -148,7 +280,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         dialog.showModal();dialog.scrollTop=0;
     }
     $('writeStory').onclick=()=>story();
-    return {draw,reset(){mode='all';},
-        attach(item){healthDraft=photoPicker($('healthPhotos'),item,$('milestoneForm').querySelector('[type=submit]'));},
+    return {draw,detail,reset(){mode='all';},
+        attach(item,done){healthDraft=photoPicker($('healthPhotos'),done?{photos:item?.reports||[]}:item,$('milestoneForm').querySelector('[type=submit]'));},
         healthPhotos:()=>healthDraft};
 }

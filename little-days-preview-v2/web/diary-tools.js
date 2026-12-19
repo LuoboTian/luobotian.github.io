@@ -105,7 +105,9 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
             check(text(m.id)&&text(m.title)&&day(m.day)&&clock(m.time)&&['visit','vaccine','checkup','other'].includes(m.type));
             check(['booked','done','pending','skip'].includes(m.status)&&Array.isArray(m.pack)&&m.pack.every(x=>text(x.label)));
             check(m.story==null||typeof m.story==='boolean'&&(!m.story||m.type==='other'&&m.status==='done'));
-            check(m.photos==null||Array.isArray(m.photos)&&m.photos.length<=6&&m.photos.every(v=>v==='./web/first-smile.jpg'||text(v)&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(v)));
+            for(const pics of [m.photos,m.reports])check(pics==null||Array.isArray(pics)&&pics.length<=6&&pics.every(v=>v==='./web/first-smile.jpg'||text(v)&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(v)));
+            check(m.readings==null||obj(m.readings)&&Object.values(m.readings).every(v=>Number.isFinite(v)&&v>0));
+            check([m.place,m.dose].every(v=>v==null||text(v)));
             check(m.note==null||text(m.note));
             check(m.months==null||Number.isInteger(m.months));
         }
