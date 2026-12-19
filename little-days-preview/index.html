@@ -270,7 +270,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?rows=1"></head>
+<link rel="stylesheet" href="./web/v2.css?growth=1"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
@@ -765,7 +765,7 @@ function renderHistory(){
         const button = document.createElement('button');
         button.className = 'day-row';
         const sleepCell = split && r.type === 'sleep';
-        const title = r.type === 'routine' ? r.detail : r.type === 'diaper' ? (['大便','都有'].includes(r.detail) ? '💩 ' : '') + (r.detail || '尿布')
+        const title = ['routine','measurement'].includes(r.type) ? r.detail : r.type === 'diaper' ? (['大便','都有'].includes(r.detail) ? '💩 ' : '') + (r.detail || '尿布')
             : r.type === 'sleep' ? '睡觉' : r.type === 'tummy' ? '练习趴'
             : r.method === '母乳' ? '母乳' : r.milk === '配方奶' ? '奶粉' : r.milk || '喂奶';
         const minutes = row.duration/60000;
@@ -983,7 +983,7 @@ function entryDate(){
     const d=now();
     return new Date(selectedDate+'T'+hm(d));
 }
-function editRecord(id){let r=records.find(x=>x.id===id);if(!r)return;if(r.type==='routine'&&window.editRoutineEntry)return window.editRoutineEntry(r);openForm(r.type,r);editingId=id}
+function editRecord(id){let r=records.find(x=>x.id===id);if(!r)return;if(r.type==='measurement'&&window.editMeasurement)return window.editMeasurement(r);if(r.type==='routine'&&window.editRoutineEntry)return window.editRoutineEntry(r);openForm(r.type,r);editingId=id}
 function age(t){let m=Math.max(0,Math.floor((Date.now()-new Date(t))/60000));return m<60?`${m} 分钟前`:`${Math.floor(m/60)} 小时前`}
 function sleepActions(){
     const start=activeSleep();
@@ -1313,5 +1313,5 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function showToast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2200)}
 load();</script>
 <script src="./web/milestones.js"></script>
-<script src="./web/v2.js?rows=1"></script>
+<script src="./web/v2.js?growth=1"></script>
 </body></html>
