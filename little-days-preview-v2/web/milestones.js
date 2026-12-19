@@ -35,7 +35,7 @@ const milestones = (() => {
     ];
     const checklist = key => defaults[key].map(label=>({label,packed:false}));
     const missing = list => list.filter(row=>!row.packed).map(row=>row.label);
-    let packing, match, scanning, previousBirthday = profile.birthDate;
+    let packing, previousBirthday = profile.birthDate;
     let planBirthday, draftPlan;
     let filter = 'all', editing, type;
     let currentChild=0;
@@ -60,7 +60,7 @@ const milestones = (() => {
             day.setDate(day.getDate()+offset);
             const pack = type==='other' ? [{label:'小毯子',packed:false}] : checklist(type);
             if (id===0) pack[0].packed=true;
-            return {id:String(id),story:id>=7,sampleSmile:id===8&&!child,type, title, day:dateKey(day), time, note, pack, reminder:'1',
+            return {id:String(id),story:id>=7,sampleSmile:id===8&&!child,type, title, day:dateKey(day), time, note:type==='other'||/携带|手册/.test(note)?note:'',place:type==='other'||/携带|手册/.test(note)?'':note, pack, reminder:'1',
                 status:done?'done':'booked', template:id===0?'visit42':id===5?'month1':null};
         });
     }
@@ -142,8 +142,8 @@ const milestones = (() => {
             hero.className = 'ms-next';
             hero.innerHTML = '<small>'+calendar+'下一件事 · '+countdown(next)+'</small>'+
                 '<strong>'+escapeHtml(next.title)+'</strong><time>'+when(next)+'</time>'+
-                (next.note ? '<span class="ms-note">'+escapeHtml(next.note)+'</span>' : '');
-            hero.onclick = () => edit(next);
+                (next.place||next.note ? '<span class="ms-note">'+escapeHtml(next.place||next.note)+'</span>' : '');
+            hero.onclick = () => hub.detail(next);
             list.append(hero);
             if (next.pack.length) {
                 const pending = missing(next.pack);
@@ -152,7 +152,7 @@ const milestones = (() => {
                 bag.innerHTML = icon('M4 8h16l1 13H3L4 8Zm5 2V6a3 3 0 0 1 6 0v4')+
                     '<span>'+(pending.length ? '还需带：'+escapeHtml(pending.join('、')) : '物品已备齐')+'</span>'+
                     '<small>'+(next.pack.length-pending.length)+'/'+next.pack.length+'</small>';
-                bag.onclick=()=>edit(next,true);
+                bag.onclick=()=>hub.detail(next);
                 list.append(bag);
             }
         }
@@ -175,7 +175,7 @@ const milestones = (() => {
                 button.innerHTML = '<span class="ms-icon '+item.type+'" aria-label="'+label+'">'+icon(path)+'</span>'+
                     '<span class="ms-info"><b>'+escapeHtml(item.title)+'</b><time>'+when(item)+'</time></span>'+
                     '<span class="ms-delta">'+(state==='done' ? check : state==='pending' ? '参考日期' : state==='skip' ? '已跳过' : countdown(item))+'</span>';
-                button.onclick = () => edit(item);
+                button.onclick = () => hub.detail(item);
                 section.lastElementChild.append(button);
             }
             list.append(section);
@@ -260,6 +260,7 @@ const milestones = (() => {
 
     function setDate(day) {
         date.value=day;
+        updateMeasures();
         date.querySelector('span').textContent=when({day},true);
         preview();
     }
@@ -314,75 +315,108 @@ const milestones = (() => {
     }
     byId('addPack').onclick=addPack;
     packName.onkeydown=e=>{if (e.key==='Enter' && !e.isComposing) {e.preventDefault(); addPack();}};
-    date.onclick=()=>chooseDate(date.value,setDate);
+    date.onclick=()=>chooseDate(date.value,setDate,status.value==='done');
     status.onchange=reminder.onchange=time.oninput=preview;
     name.oninput=()=>{
         name.setCustomValidity('');
-        if (scanning && match && name.value.trim()!==match.title) byId('matchExisting').checked=false;
         preview();
     };
 
     function selectType(key) {
-        if (!editing && !scanning && (!name.value.trim() || name.value===types[type]?.[1])) {
-            name.value=key==='other'?'':types[key][1];
-        }
-        if (key!==type && type && !editing && !scanning) {
+        if (key!==type && type && !editing) {
             const extras=packing.filter(row=>row.packed || !defaults[type].includes(row.label));
             packing=extras.concat(checklist(key).filter(row=>!extras.some(e=>e.label===row.label)));
         }
         type=key;
+        updateMeasures();
+        name.placeholder=key==='other'?'填写事项名称':'例如 '+types[key][1];
+        byId('doseField').hidden=type!=='vaccine'||['move','complete'].includes(byId('milestoneForm').dataset.action);
+        byId('healthPhotos').querySelector('b').textContent=status.value!=='done'?'预约凭证':key==='checkup'?'体检报告':key==='vaccine'?'接种凭证':key==='visit'?'就诊资料':'照片';
         choices(byId('milestoneTypes'),type,selectType);
         drawPacking();
     }
 
-    function edit(item,focusPack=false,scan=false,complete=false) {
+    const readings=byId('checkReadings'),extras=byId('extraFields');
+    function updateMeasures(){
+        const enabled=type==='checkup'&&status.value==='done';
+        readings.hidden=!enabled;
+        readings.querySelectorAll('input').forEach(input=>{
+            input.disabled=!enabled;
+            const m=window.checkupReadings.metrics.find(m=>m.key===input.dataset.metric);
+            const existing=window.checkupReadings.get(m,date.value);
+            input.placeholder=existing==null?'选填':'已有 '+existing;
+        });
+    }
+    function commitMeasures(){
+        if(readings.hidden)return true;
+        const api=window.checkupReadings,changes=[],conflicts=[];
+        for(const m of api.metrics){
+            const field=readings.querySelector('[data-metric="'+m.key+'"]');
+            if(!field.value)continue;
+            const old=api.get(m,date.value),value=field.valueAsNumber;
+            if(old===value)continue;
+            changes.push([m,value]);
+            if(old!=null)conflicts.push(m.name+' '+old+' → '+value+' '+m.unit);
+        }
+        if(conflicts.length&&!confirm(date.value+' 已有测量，确认更新？\n'+conflicts.join('\n')))return false;
+        if(changes.length)api.save(date.value,changes);
+        return true;
+    }
+    function edit(item,action='edit'){
         menu.close();
-        // Reset WebKit's time editor before switching from a timed appointment to a date-only entry.
-        byId('milestoneForm').reset();
-        scanning=scan;
-        editing=scan?null:item;
-        match=scan && items.find(i=>i.title===item.title && ['pending','booked'].includes(i.status));
-        byId('scanNote').hidden=!scan;
-        byId('scanNote').querySelector('p').textContent='模拟识别 · 请核对日期、地点和携带物品。未读取真实照片。';
-        byId('scanMatch').hidden=!match;
-        byId('matchExisting').checked=!!match;
-        if (match) byId('scanMatch').lastChild.textContent='更新「'+match.title+'」的日期和时间，保留清单';
-        byId('milestoneHeading').textContent=scan?'确认识别结果':item?'编辑安排':'添加安排';
-        type=item?.type || (filter==='all'?'other':filter);
-        name.value=item?.title || (type==='other'?'':types[type][1]);
+        const form=byId('milestoneForm'),done=action==='complete'||action==='past'||item?.status==='done';
+        form.reset();
+        editing=item;
+        form.dataset.action=action;
+        const short=action==='complete'||action==='move';
+        const heading={complete:'完成'+types[item?.type||'other'][0],move:item?.status==='pending'?'确认预约':'修改日期和时间',past:'补记已完成事项'};
+        if(item?.type==='other')heading.complete='完成安排';
+        byId('milestoneHeading').textContent=heading[action]||(item?(done?'编辑记录':'编辑安排'):'新增安排');
+        form.querySelector('[type=submit]').textContent=action==='complete'?'确认完成':'保存';
+        type=item?.type||(filter==='all'?(action==='past'?'checkup':'other'):filter);
+        name.value=item?.title||'';
         name.setCustomValidity('');
-        time.value=item?.time || '';
-        note.value=item?.note || '';
-        status.value=complete?'done':item?.status || 'booked';
-        hub.attach(item);
-        if(complete){time.value='';byId('milestoneHeading').textContent='确认完成';}
-        reminder.value=match?.reminder || item?.reminder || '1';
+        status.value=done?'done':action==='move'?'booked':item?.status||'booked';
+        time.value=action==='complete'?'':item?.time||'';
+        note.value=item?.note||'';
+        byId('place').value=item?.place||'';
+        byId('dose').value=item?.dose||'';
+        byId('taskContext').textContent=[profile.name,short?item.title:''].filter(Boolean).join(' · ');
+        form.classList.toggle('finished',done);
+        byId('milestoneTypes').hidden=short;
+        name.parentElement.hidden=short;
+        time.parentElement.hidden=action==='complete';
+        byId('placeField').hidden=short;
+        byId('skipTask').hidden=!item||short||done||item.status==='skip';
+        byId('deleteMilestone').hidden=!item||short;
+        extras.hidden=action==='move';
+        extras.open=done;
+        extras.querySelector('summary').hidden=done;
+        note.placeholder=done?'记录结果或下次复查时间（选填）':'备注（选填）';
+        readings.open=false;
+        readings.querySelector('div').innerHTML=window.checkupReadings.metrics.map(m=>
+            '<label>'+m.name+'<input data-metric="'+m.key+'" type="number" inputmode="decimal" min="0.01" step="0.01">'+m.unit+'</label>').join('');
+        hub.attach(item,done);
+        reminder.value=item?.reminder||'1';
         packName.value='';
-        packing=(match?.pack || item?.pack || checklist(type)).map(row=>({...row}));
-        setDate(complete?dateKey(now()):item?.day || dateKey(now()));
+        packing=(item?.pack||checklist(type)).map(row=>({...row}));
+        setDate(action==='complete'?dateKey(now()):item?.day||(done?dateKey(now()):shift(dateKey(now()),1)));
         selectType(type);
-        byId('deleteMilestone').hidden=!editing;
         sheet.showModal();
         sheet.scrollTop=0;
-        if (focusPack && byId('packRows').getBoundingClientRect().bottom>sheet.getBoundingClientRect().bottom) {
-            byId('packRows').scrollIntoView({block:'center'});
-        }
     }
-
-    function scanSample(camera) {
-        const item=camera ? {type:'checkup',title:'42 天体检',time:'10:30',note:'妇幼保健院 · 儿保科'} :
-            {type:'checkup',title:'3 月龄体检',time:'09:00',note:'社区卫生服务中心 · 儿保门诊'};
-        item.day=shift(dateKey(now()),camera?3:14);
-        edit(item,false,true);
-    }
+    byId('skipTask').onclick=()=>{
+        if(!editing||!confirm('跳过这次安排？之后可从全部安排重新预约。'))return;
+        editing.status='skip';editing.auto=false;
+        saveLocal();sheet.close();render();showToast('已跳过');
+    };
 
     document.querySelectorAll('.ms-panel [data-close]').forEach(button=>{
         button.onclick=()=>button.closest('dialog').close();
     });
     byId('newMilestone').onclick=()=>menu.showModal();
     byId('planShortcut').onclick=byId('createPlan').onclick=showPlan;
-    byId('scanCamera').onclick=()=>scanSample(true);
-    byId('scanAlbum').onclick=()=>scanSample(false);
+    byId('logPast').onclick=()=>edit(null,'past');
     byId('writeMilestone').onclick=()=>edit();
     byId('deleteMilestone').onclick=()=>{
         if (!editing || !confirm('删除「'+editing.title+'」？')) return;
@@ -400,10 +434,17 @@ const milestones = (() => {
         }
         if (packName.value.trim()) addPack();
         if(status.value==='done'&&date.value>dateKey(now())){alert('完成日期不能晚于今天，请修改日期。');return;}
-        const original=editing || (byId('matchExisting').checked && match);
+        if(!commitMeasures())return;
+        const original=editing;
         const item={id:original?.id || crypto.randomUUID(),title:name.value.trim(),type,
             day:date.value,time:time.value,note:note.value.trim(),status:status.value,
-            photos:hub.healthPhotos(),pack:packing,reminder:reminder.value,auto:!!original?.auto && original.day===date.value && status.value==='pending'};
+            place:byId('place').value.trim(),dose:type==='vaccine'?byId('dose').value.trim():'',
+            ...(status.value==='done'?{reports:hub.healthPhotos()}:{photos:hub.healthPhotos()}),pack:packing,reminder:reminder.value,auto:!!original?.auto && original.day===date.value && status.value==='pending'};
+        if(type==='checkup'&&status.value==='done'){
+            const api=window.checkupReadings;
+            item.readings=Object.fromEntries(api.metrics.map(m=>[m.key,api.get(m,item.day)??
+                (original?.day===item.day?original.readings?.[m.key]:undefined)]));
+        }
         if (original) Object.assign(original,item);
         else items.push(item);
         if (filter!=='all') filter=type;

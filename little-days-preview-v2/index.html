@@ -256,11 +256,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=25"><link rel="stylesheet" href="./web/compare.css?compare=25"><link rel="stylesheet" href="./web/diary-tools.css?v=25"><link rel="stylesheet" href="./web/growth.css?v=26"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=25"><link rel="stylesheet" href="./web/compare.css?compare=25"><link rel="stylesheet" href="./web/diary-tools.css?v=25"><link rel="stylesheet" href="./web/growth.css?v=27"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.6</button></div>
+<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.7</button></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -290,7 +290,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
   </header>
   <button id="planShortcut">按生日选择体检和疫苗计划 ›</button>
   <div id="milestoneFilters" aria-label="按类型筛选" role="group"></div>
-  <div id="milestoneList"></div>
+  <div id="milestoneList"></div><section id="medicalArchive"></section>
   <footer><label><input type="checkbox" id="keepGrowth"> 本机保留成长记录</label> <button id="resetMilestones">重置示例</button></footer>
 </section>
 <section id="settingsView" class="page compact-settings">
@@ -345,7 +345,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 <form id="storyForm">
 <header><button type="button" data-close>取消</button><h2 id="storyHeading">成长瞬间</h2><button type="submit">保存</button></header>
 <div class="ms-fields">
-<label>标题<input id="storyTitle" maxlength="48" required placeholder="今天发生了什么？"></label>
+<label>标题<input id="storyTitle" maxlength="48" placeholder="选填"></label>
 <button type="button" id="storyDate" class="ms-date"><b>日期</b><span></span></button>
 </div>
 <div id="storyPrompts"></div>
@@ -353,15 +353,20 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 <div id="storyPhotos"></div>
 <button type="button" id="removeStory">删除这条足迹</button>
 </form></dialog>
-<dialog id="photoViewer" aria-label="查看照片"><button aria-label="关闭">×</button><img alt="成长照片"></dialog>
+<dialog id="photoViewer" aria-label="查看照片"><button aria-label="关闭">×</button><div id="photoStrip"></div><output></output></dialog>
+<dialog id="manageFiles" class="ms-panel" aria-labelledby="filesHeading">
+<header><button data-close>取消</button><h2 id="filesHeading">附件</h2><button id="saveFiles">保存</button></header>
+<p id="filesContext"></p><div id="fileDraft"></div></dialog>
+<dialog id="growthDetail" class="ms-panel" aria-labelledby="gDetailTitle">
+<header><button data-close>关闭</button><h2 id="gDetailTitle">事项详情</h2><button id="editDetail">编辑</button></header>
+<div id="detailBody"></div></dialog>
 <dialog id="milestoneMenu" class="ms-panel" aria-labelledby="menuHeading">
   <header><h2 id="menuHeading">添加成长记录</h2><button data-close>取消</button></header>
   <div class="ms-options">
     <button id="writeStory"><b>记录成长瞬间</b><small>写下第一次，留住照片和当时的月龄</small></button>
-    <button id="createPlan"><b>按生日生成参考计划</b><small>体检和疫苗 · 确认后加入待预约</small></button>
-    <button id="scanCamera"><b>拍照识别预约单</b><small>模拟拍照 · 预览复诊单</small></button>
-    <button id="scanAlbum"><b>从相册识别</b><small>模拟选图 · 预览体检预约截图</small></button>
-    <button id="writeMilestone"><b>手动添加</b><small>疫苗、复诊、体检或其他安排</small></button>
+    <button id="writeMilestone"><b>新增安排</b><small>预约体检、接种、复诊或其他活动</small></button>
+    <button id="logPast"><b>补记已完成事项</b><small>记录实际日期、结果和照片</small></button>
+    <button id="createPlan"><b>按生日生成参考计划</b><small>选择体检和疫苗节点，确认后再添加</small></button>
   </div>
 </dialog>
 <dialog id="milestonePlan" class="ms-panel" aria-labelledby="planHeading">
@@ -374,27 +379,30 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 <dialog id="milestoneSheet" class="ms-panel" aria-labelledby="milestoneHeading">
   <form id="milestoneForm">
     <header><button type="button" data-close>取消</button><h2 id="milestoneHeading">添加安排</h2><button type="submit">保存</button></header>
-    <div id="scanNote" hidden>
-      <p></p>
-      <label id="scanMatch"><input type="checkbox" id="matchExisting">更新同名事项，保留携带清单</label>
-    </div>
+    <div id="taskContext"></div>
+    <input type="hidden" id="milestoneStatus">
     <div id="milestoneTypes" role="group" aria-label="事项类型"></div>
     <div class="ms-fields">
       <label>事项<input id="milestoneName" required maxlength="48" autocomplete="off" placeholder="填写事项名称"></label>
-      <label>状态<select id="milestoneStatus"><option value="pending">待预约</option><option value="booked">已预约</option><option value="done">已完成</option><option value="skip">已跳过</option></select></label>
+      <label id="doseField">剂次<input id="dose" maxlength="12" placeholder="选填，如第 2 剂"></label>
       <button type="button" id="milestoneDate" class="ms-date"><b>日期</b><span></span></button>
       <label>时间<input type="time" id="milestoneTime" aria-label="时间（选填）"></label>
-      <label>备注<input id="milestoneNote" maxlength="100" autocomplete="off" placeholder="地点或完成情况（选填）"></label>
-    </div>
-    <div id="healthPhotos"></div><div class="ms-pack-heading"><b>出门带什么</b><span id="packCount"></span></div>
-    <div class="ms-packing">
-      <div id="packRows"></div>
-      <label class="ms-add"><input id="packName" placeholder="添加物品，如备用奶瓶" aria-label="新增携带物品" maxlength="30"><button type="button" id="addPack">添加</button></label>
+      <label id="placeField">地点<input id="place" maxlength="80" placeholder="选填"></label>
     </div>
     <div class="ms-fields" id="reminderFields">
       <label>提醒<select id="reminderWhen"><option value="1">前一天 20:00</option><option value="0">当天 08:00</option><option value="off">不提醒</option></select></label>
       <div id="reminderPreview" role="status"></div>
     </div>
+    <details id="checkReadings"><summary>同时记录生长测量</summary><div class="ms-fields"></div><p>同一天的数值会同步到首页，留空保留原记录。</p></details>
+    <details id="extraFields"><summary>更多信息 · 清单、照片和备注</summary>
+    <textarea id="milestoneNote" maxlength="500" aria-label="备注" placeholder="备注（选填）"></textarea>
+    <div id="healthPhotos"></div><div class="ms-pack-heading"><b>出门带什么</b><span id="packCount"></span></div>
+    <div class="ms-packing">
+      <div id="packRows"></div>
+      <label class="ms-add"><input id="packName" placeholder="添加物品，如备用奶瓶" aria-label="新增携带物品" maxlength="30"><button type="button" id="addPack">添加</button></label>
+    </div>
+    </details>
+    <button type="button" id="skipTask">跳过本次安排</button>
     <button id="deleteMilestone" type="button">删除事项</button>
   </form>
 </dialog>
@@ -1315,9 +1323,9 @@ function writeDiaryValues(values, failureMessage){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showToast(s){if(window.twinName && /记录|已开始|已保存|已完成|已更新|喂养已结束/.test(s))s=window.twinName+' · '+s;let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2200)}
 load();</script>
-<script src="./web/growth.js?v=26"></script>
-<script src="./web/milestones.js?compare=26"></script>
+<script src="./web/growth.js?v=27"></script>
+<script src="./web/milestones.js?compare=27"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/diary-tools.js?v=26"></script>
-<script src="./web/v2.js?compare=26"></script>
+<script src="./web/diary-tools.js?v=27"></script>
+<script src="./web/v2.js?compare=27"></script>
 </body></html>

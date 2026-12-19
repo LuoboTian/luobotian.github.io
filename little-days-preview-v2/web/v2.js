@@ -1630,7 +1630,17 @@ $('milestonesView').insertAdjacentHTML('afterbegin',`
     <div id="appointments"><h3>近期安排</h3><button id="allDays">全部安排 ›</button></div><div id="growthHub"></div>`);
 $('milestonesView').insertAdjacentHTML('beforeend',`
     <section id="development" hidden><h3>成长瞬间</h3><div class="panel moments">${picture('baby')}<div><b>第一次对妈妈笑</b><small>${dayAt(-4)} · 午睡醒来，笑得眼睛都弯了。</small></div></div></section>`);
+// Use the same per-child, per-day readings as the home growth curves.
+window.checkupReadings={
+    metrics,
+    get:(m,day)=>measurements(m,day).find(r=>dateKey(r.at)===day)?.value,
+    save(day,changes){
+        changes.forEach(([m,v])=>saveReading(m,day,v));
+        persist();
+    }
+};
 function fullList(on,key='all'){
+    $('milestonesView').classList.remove('archive');
     $('milestonesView').classList.toggle('full',on);
     milestones.list(key);
     one('.diary-content').scrollTop=0;window.scrollTo(0,0);

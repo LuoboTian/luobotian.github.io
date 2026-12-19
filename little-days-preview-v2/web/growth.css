@@ -63,7 +63,6 @@
 #growthHub .gModes button{position:relative}
 #growthHub .gModes button:before{content:"";position:absolute;inset:-4px 0}
 #growthHub .gModes{margin-bottom:14px}
-#milestoneSheet:has(#milestoneStatus option[value=done]:checked) :is(.ms-pack-heading,.ms-packing){display:none}
 #milestonesView #growthTitle{font-size:1.55rem;white-space:normal;margin:0;line-height:1.2}
 #milestonesView.full .ms-group h3{margin:18px 0 8px}
 #growthHub #gDetails{position:relative;isolation:isolate}
@@ -72,3 +71,62 @@
 #gDetails i{visibility:hidden}
 .night #gDetails:after{opacity:.72}
 #gDetails small{color:inherit}
+#milestoneSheet [hidden],#milestonesView:not(.archive) #medicalArchive,#milestonesView.archive :is(.heading,#appointments,#growthHub,#milestoneList,#planShortcut),#milestoneForm.finished :is(.ms-pack-heading,.ms-packing){display:none!important}
+#milestonesView.archive #returnGrowth{display:flex!important}
+#growthHub .gSoon,#medicalArchive .archiveRow{display:flex;width:100%;align-items:center;text-align:left;gap:10px;min-height:48px;color:var(--green);font-size:.91rem}
+.gSoon span,.archiveRow span{flex:1;color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gSoon small,.archiveRow small,#medicalArchive>small,#detailBody>small,#taskContext{color:var(--muted);font-size:.85rem}
+.gSoon+.gSoon{border-top:1px solid var(--line)}
+.gSoon+.gLinks{margin-top:0}
+#medicalArchive h2{margin:10px 0 6px}
+#medicalArchive #archiveAdd{color:var(--green);min-height:44px}
+#medicalArchive .gModes{margin:16px 0}
+#medicalArchive .gModes button{flex:1;background:var(--white);border-radius:13px;font-size:.84rem;min-height:42px}
+#medicalArchive .gModes button[aria-pressed=true]{background:var(--green);color:var(--paper)}
+#medicalArchive h3{font-size:.94rem;margin:22px 0 10px}
+#medicalArchive .archiveRow{padding:14px;background:var(--white);border-radius:16px;margin-bottom:7px}
+.archiveRow span{display:grid;gap:4px;white-space:normal;overflow-wrap:anywhere}
+#growthDetail{margin:auto auto 0;width:min(430px,100vw);border-radius:24px 24px 0 0;--ms-green:var(--green);--ms-muted:var(--muted);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#detailBody,#taskContext{overflow-wrap:anywhere}
+#detailBody h2{margin:6px 0 14px;font-size:1.35rem}
+#detailBody p{color:var(--ink);white-space:pre-wrap;font-size:1rem}
+.gFacts,.gChecklist{padding-inline:14px;background:var(--white);border-radius:16px;margin:12px 0}
+.gFacts div,.fileHead,.gChecklist label,.gActions{display:flex;align-items:center;gap:14px;min-height:46px}
+.gFacts div,.fileHead{justify-content:space-between}
+.gFacts span{color:var(--muted);flex:none}
+.gFacts b{font-weight:500;text-align:right}
+.gFacts div+div,.gChecklist label{border-top:1px solid var(--line)}
+.gChecklist h3{padding:14px 0 10px;font-size:1rem;margin:0}
+.gChecklist input{width:20px;height:20px;accent-color:var(--green);flex:none}
+.gActions{position:sticky;bottom:-1px;background:var(--paper);padding:12px 0 2px}
+.gActions button{flex:1;border-radius:14px;background:var(--white);font-weight:600}
+.gActions #gFinish{background:var(--green);color:var(--paper);flex:1.5}
+#taskContext{margin:5px 0 10px}
+#milestoneSheet details{margin:12px 0}
+#milestoneSheet summary{color:var(--green);padding:12px 4px;font-weight:550;cursor:pointer;font-size:.93rem}
+#checkReadings{background:var(--white);padding-inline:10px;border-radius:16px}
+#checkReadings .ms-fields{margin:0;padding-inline:4px}
+#checkReadings p{padding-bottom:12px}
+#milestoneNote{resize:vertical;width:100%;background:var(--white);border:none;border-radius:15px;padding:12px;color:var(--ink);font:inherit;min-height:80px}
+#healthPhotos{margin-top:12px}
+#healthPhotos .gPick{background:var(--white);text-align:center;border-radius:14px}
+#milestoneSheet #skipTask{width:100%;color:var(--green);margin-top:8px}
+.gThumbs>div>button:first-child{width:100%}
+.gThumbs>div>button:not(:first-child){width:50%;font-size:.76rem}
+#photoViewer #photoStrip{display:flex;width:100vw;overflow:auto;scroll-snap-type:x mandatory}
+#photoStrip img{flex:none;width:100vw;height:85dvh;object-fit:contain;scroll-snap-align:start}
+#photoViewer output{display:block;color:white;text-align:center;padding:10px}
+#photoViewer button{z-index:1}
+#detailBody .gImages button{min-width:0}
+#detailBody .gImages:empty{display:none}
+#milestoneSheet #milestoneForm[data-action=complete] header button[type=submit]{background:var(--green);color:var(--paper);border-radius:14px;padding-inline:12px}
+#manageFiles{margin:auto auto 0;width:min(430px,100vw);border-radius:24px 24px 0 0;--ms-green:var(--green);--ms-muted:var(--muted);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#manageFiles .gPick{background:var(--white);border-radius:14px;text-align:center}
+#growthHub .gAttachment{font-size:.89rem;color:var(--green)}
+#detailBody .gImages button{overflow:hidden}
+#medicalArchive .archiveRow>small{font-size:.79rem;max-width:42%}
+#detailBody .documentThumbs{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 12px}
+#detailBody .documentThumbs img{object-fit:contain;aspect-ratio:3/4;background:var(--white);border-radius:8px}
+#photoStrip>div{width:100vw;flex:none;overflow:auto;scroll-snap-align:start}
+#photoStrip img{scroll-snap-align:none;cursor:zoom-in}
+#photoStrip .zoomed img{width:225vw;max-width:none;max-height:none;height:auto;cursor:zoom-out}
