@@ -374,7 +374,9 @@ const milestones = (() => {
         render();
         showToast(item.status==='done'?'已标记为完成':'已保存事项');
     };
-    return {render};
+    return {render,snapshot:()=>items,restore(lists){
+        items=lists[0];filter='all';previousBirthday=profile.birthDate;planBirthday=draftPlan=null;render();
+    }};
 })();
 
 if (location.hash === '#milestones') showPage('milestones');
