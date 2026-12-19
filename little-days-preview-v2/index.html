@@ -270,11 +270,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=14"><link rel="stylesheet" href="./web/compare.css?compare=14"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=15"><link rel="stylesheet" href="./web/compare.css?compare=15"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<span class="version">1.0.75</span></div>
+<span class="version">1.0.76</span></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -282,12 +282,12 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
     <button class="day-step previous" aria-label="上一天" onclick="shiftDate(-1)"></button>
     <button id="calendarTrigger" class="calendar-date" aria-label="选择记录日期" aria-haspopup="dialog" onclick="openCalendar()"><strong id="dayCaption"></strong><small id="dayDetail"></small></button>
     <button class="day-step" aria-label="下一天" onclick="shiftDate(1)"></button>
+    <button class="return-today" id="returnToday" onclick="selectDate(dateKey(now()))" aria-label="回到今天" hidden>今天</button>
   </div>
   <button id="feedTimer" onclick="toggleHomeFeed()"><span><span id="feedAction">开始喂养</span><span id="feedSuffix" class="timer-suffix">计时</span></span><span id="feedElapsed"></span></button>
   <button class="add-record" onclick="openMenu()">＋记录</button>
 </div>
 <div class="timer-tools">
-<button class="return-today" id="returnToday" onclick="selectDate(dateKey(now()))" hidden>回到今天</button>
 </div>
 <div id="dayScroll"><div id="dayStack">
 <div id="historyContent" aria-label="当天时间线"></div>
@@ -1359,5 +1359,5 @@ function showToast(s){let e=document.getElementById('toast');e.textContent=s;e.c
 load();</script>
 <script src="./web/milestones.js"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/v2.js?compare=14"></script>
+<script src="./web/v2.js?compare=15"></script>
 </body></html>

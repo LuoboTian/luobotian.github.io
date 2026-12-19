@@ -216,13 +216,38 @@ html.night{
 .itemHero p{margin:12px 0 0;font-size:.85rem}
 .itemHead{justify-content:space-between;min-height:46px;font-weight:600;margin-top:6px}
 #itemDetail .itemHead :is(select,button){color:var(--text)}
-#itemPlot{background:var(--white);border-radius:15px;display:flex;height:138px;padding:12px 9px 29px;align-items:stretch}
-#itemPlot>div{flex:1;position:relative;border-bottom:1px solid var(--line)}
-#itemPlot i{background:var(--text);opacity:.85;position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:var(--height);width:58%;max-width:24px;border-radius:5px 5px 0 0}
-#itemPlot :is(span,small){position:absolute;left:50%;transform:translateX(-50%);font:normal .72rem system-ui;white-space:nowrap}
-#itemPlot span{bottom:calc(100% + 3px);color:var(--text)}
-#itemPlot small{top:calc(100% + 4px);color:var(--muted)}
-#itemPlot .hint{margin:auto}
+#itemPlot{background:var(--white);border-radius:16px;padding:0 15px 32px 48px;overflow:hidden}
+#itemPlot .hint{padding:26px 0;margin:0 0 0 -33px;text-align:center}
+.plotReadout{display:flex;align-items:center;justify-content:space-between;margin:0 -10px 10px -43px}
+.plotReadout button{background:none;color:var(--text);border:none;width:44px;height:44px;display:grid;place-items:center}
+.plotReadout button:disabled{opacity:.25}
+.plotReadout .line{width:17px;height:17px}
+#plotNext .line{transform:rotate(180deg)}
+#plotValue{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:center}
+#plotValue b{color:var(--text);font-size:.93rem;display:inline-block;margin-left:5px}
+#plotTrack{height:108px;position:relative;display:flex;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+#plotTrack:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+#plotTrack .guide{width:100%;position:absolute;border-top:1px dashed var(--line)}
+#plotTrack .guide:first-child{border-top-style:solid}
+#plotTrack .guide span{position:absolute;right:calc(100% + 7px);transform:translateY(-50%);font-size:.68rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.plotColumn{flex:1;display:flex;align-items:end;justify-content:center;position:relative}
+.plotColumn i{background:var(--text);opacity:.52;width:64%;max-width:23px;border-radius:4px 4px 0 0}
+.plotColumn.selected{background:var(--tone);border-radius:5px 5px 0 0}
+.plotColumn.selected i{opacity:1;min-width:3px}
+.plotColumn.selected:after{content:"";position:absolute;bottom:-4px;height:4px;width:8px;border-radius:4px;background:var(--text)}
+.plotDates{position:absolute;left:0;right:0;top:calc(100% + 9px);color:var(--muted);font-size:.81rem}
+.plotDates small{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.plotDates small:last-child{left:auto!important;right:-9px;transform:none}
+.night #recordsView .calendar-strip #returnToday{background:var(--green-light)}
+#recordsView .calendar-strip #returnToday{background:var(--white);color:var(--green);border:0;min-height:40px;min-width:48px;padding:0 9px;border-radius:14px;margin:0 4px 0 0;font-size:.84rem;font-weight:600}
+#recordsView .calendar-strip #returnToday:active{background:var(--green-light)}
+#recordsView .calendar-strip:has(#returnToday:not([hidden])) .day-step{min-width:40px}
+@media(max-width:365px){
+ #recordsView .calendar-strip:has(#returnToday:not([hidden])) .day-step{min-width:34px}
+ #recordsView .calendar-strip #returnToday{min-width:44px;padding:0 5px}
+ #recordsView .calendar-strip #calendarTrigger{padding-inline:0;min-width:68px}
+ #plotValue b{font-size:.83rem}
+}
 #itemLog .recentRow{min-height:48px;color:var(--text)}
 #itemLog b{font-size:.85rem;font-weight:500}
 #itemDetail [hidden]{display:none}
