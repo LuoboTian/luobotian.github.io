@@ -62,3 +62,35 @@
     .baby:not(.twins) #night{width:32px;margin-left:0}
     #sceneMenu{padding-inline:6px}
 }
+#personal :is(#familyHome,#pastBabies)[hidden],#archiveBaby[hidden]{display:none}
+#personal .kinGroup{margin-top:12px}
+#familyChildren .pref-row b{max-width:48%;font-weight:600}
+#familyChildren .pref-row small,#familyHome small{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+#personal #addBaby{font-weight:600;justify-content:center;gap:6px}
+#familyChildren .pref-row{border-bottom:1px solid var(--line)}
+#personal #addBaby{border-top:0}
+#pastBabies{border-top:1px solid var(--line);padding:10px 0}
+#pastBabies h4{color:var(--muted);font-size:.82rem;font-weight:500;margin:4px 0}
+#pastBabies img{width:32px;height:32px;border-radius:50%;object-fit:cover}
+#pastBabies .pref-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#personal #pastBabies .pref-row{border:none;min-height:48px}
+#personal #pastBabies i{margin-left:auto;color:var(--green);font-size:.9rem;white-space:nowrap;font-style:normal}
+#archiveBaby{width:100%;background:var(--white);color:var(--green);border:0;border-radius:15px;font:inherit;padding:16px;margin:18px 0 8px}
+#archiveBaby[hidden]+p{display:none}
+#scenes b small{font-weight:400;margin-top:4px;font-size:.76rem;text-align:left}
+#newChildForm{display:grid;gap:8px;min-width:0}
+#childPhoto,.copyLayout{display:flex;align-items:center;gap:9px;min-height:44px;font-size:.92rem;overflow-wrap:anywhere}
+#childPhoto{justify-content:center;color:var(--green);padding-bottom:6px;position:relative}
+#childPhoto img{width:52px;height:52px;border-radius:50%;object-fit:cover}
+#childPhoto input{position:absolute;inset:0;opacity:0;margin:auto;cursor:pointer}
+#newChildForm .field{padding:7px 13px}
+#newChildForm .field label{flex:none}
+#newChildForm .copyLayout input{width:20px;height:20px;flex:none;accent-color:var(--green)}
+#newChildForm .hint{margin:0;line-height:1.5;font-size:.8rem}
+#newChildForm .editActions{margin:4px 0 0}
+#personal #familyHome.pref-row small+i,#personal #familyChildren .pref-row small+i{margin-left:0}
+#newChildForm .field{margin:0}
+#newChildForm .field :is(input,select){margin:0;flex:1}
+#newChildForm .field select{appearance:auto}
+#newChildForm .field label{font-size:.94rem;color:var(--ink);margin:0}
+#pastBabies .pref-row small{display:none}

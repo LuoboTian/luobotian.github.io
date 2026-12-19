@@ -38,7 +38,8 @@ renderAvatar('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(picture('bab
 $('previewVersion').textContent=one('.version').textContent;
 let currentChild=0,twins=false,viewChild='all';
 const children=[];
-const childKey=key=>profile.previewId?profile.previewId+'-'+key:currentChild?'twin-'+key:key;
+let sampleDiary,scene='single';
+const childKey=key=>scene==='siblings'?'siblings-'+(profile.previewId||currentChild)+'-'+key:profile.previewId?profile.previewId+'-'+key:currentChild?'twin-'+key:key;
 const preferenceKey=key=>storage+(['layout','lastMl','lastExpressedMl'].includes(key)?childKey(key):key);
 $('sceneMenu').textContent='演示 ⌄';
 const samples = [
@@ -1228,7 +1229,7 @@ function axisKey(r){
 }
 function filterOptions(){
     const choices=new Map();
-    const sources=combined()?children.map((child,id)=>({id,records:child.records,...child.config})):[{records,cards,items:[...routines.values()]}];
+    const sources=combined()?activeIds().map(id=>({id,records:children[id].records,...children[id].config})):[{records,cards,items:[...routines.values()]}];
     for(const source of sources){
         const add=(key,name,section,symbol=key)=>{
             if(choices.has(key))return;
@@ -1272,7 +1273,7 @@ function renderAxis(rows){
     // Track the previous start per category, independent of sorting and filters.
     const gaps=new Map();
     const key=r=>r.type==='feed'?'feed':axisKey(r);
-    const sources=combined()?children.map(child=>child.records):[records];
+    const sources=combined()?children.map(child=>child.profile.archived?[]:child.records):[records];
     sources.forEach((records,owner)=>{
         const previous=new Map();
         for(const r of records){
@@ -1314,7 +1315,7 @@ function renderAxis(rows){
     }
     const summary=$('axisSummary');
     if(combined()){
-        summary.innerHTML=children.map((_,id)=>'<span>'+childName(id)+' '+shown.filter(x=>x.owner===id).length+' 条</span>').join('');
+        summary.innerHTML=activeIds().map(id=>'<span>'+childName(id)+' '+shown.filter(x=>x.owner===id).length+' 条</span>').join('');
         return;
     }
     if(keys.length>1||metrics.some(m=>m.key===filter)){
@@ -1682,6 +1683,10 @@ personal.innerHTML=`<div class="heading"><h2>我的</h2><button id="gear" aria-l
     <div class="pref-list">
         <button class="pref-row" id="myBaby"><div class="avatar" data-avatar></div><span id="babyName"></span><i>›</i></button>
         <button class="pref-row" id="addBaby">${icon('plus')}添加宝宝</button>
+        <button class="pref-row" id="familyHome">${icon('home')}首页默认显示<small></small><i>›</i></button>
+        <div id="pastBabies"></div>
+    </div>
+    <div class="pref-list kinGroup">
         <button class="pref-row" id="family">${icon('family')}亲友<small></small><i>›</i></button>
     </div>
     <h3>帮助与反馈</h3><div class="pref-list" id="feedback"></div>
@@ -1710,12 +1715,13 @@ for(const h of [...prefs.querySelectorAll('h3')]){
         h.hidden=true;
     }
 }
+babyInfo.insertAdjacentHTML('beforeend','<button id="archiveBaby">收起宝宝</button><p class="hint">从首页和成长中隐藏，记录仍保留。可在「我的家庭」恢复。</p>');
 settings.append(babyInfo);
 $('appearance').value=recall('appearance')||'auto';
 $('appearance').onchange=e=>{remember('appearance',e.target.value);setAppearance();};
 function mine(view){
     fillSettings();
-    $('babyName').textContent=[profile.name,ageLabels(profile.birthDate)?.[0]].filter(Boolean).join(' · ');
+    $('babyName').textContent=[profile.name,ageSummary(profile.birthDate).split(' · ')[0]].filter(Boolean).join(' · ');
     one('#myBaby .avatar').replaceChildren(...[...one('.baby .avatar').childNodes].map(n=>n.cloneNode(true)));
     if(view===personal)drawFamily();
     for(const el of [personal,prefs,babyInfo,familyPage])el.hidden=el!==view;
@@ -1910,7 +1916,7 @@ $('user').onclick=()=>{
     $('alias').value=$('nickname').textContent;
     $('saveName').onclick=()=>{$('nickname').textContent=$('alias').value.trim()||$('nickname').textContent;closeSheet();};
 };
-// The demo holds two isolated diaries in memory. Only presentation preferences persist.
+// Keep separate in-memory diaries for each baby. Only presentation preferences persist.
 function homeConfig(){
     return {items:[...routines.values()],migrated,pinnedMetrics,cards,styles,descending,hideGrowth:$('homeGrowth').hidden};
 }
@@ -1989,7 +1995,7 @@ function portraitFor(id){
 function childName(id){
     return escapeHtml(children[id].profile.name||'宝宝');
 }
-// Combined view reads both diaries. Bind an editor to one diary only on action.
+// Combined view reads active diaries. Bind an editor to one diary only on action.
 function combined(){
     return twins&&viewChild==='all'&&$('recordsView').classList.contains('active');
 }
@@ -2003,7 +2009,7 @@ function withOwner(id,action){
 }
 function chooseOwner(title,action){
     if(!combined())return action();
-    sheet(title,'<div class="chooseOwner">'+children.map((_,id)=>'<button data-owner="'+id+'">'+portraitFor(id)+childName(id)+'<i>›</i></button>').join('')+'</div>');
+    sheet(title,'<div class="chooseOwner">'+activeIds().map(id=>'<button data-owner="'+id+'">'+portraitFor(id)+childName(id)+'<i>›</i></button>').join('')+'</div>');
     one('.chooseOwner').onclick=e=>{
         const btn=e.target.closest('button');
         if(btn)withOwner(+btn.dataset.owner,action);
@@ -2063,6 +2069,7 @@ function renderPairs(){
     const combinedRows=[],timers=[];
     let completed=0,total=0;
     children.forEach((child,id)=>{
+        if(child.profile.archived)return;
         const rows=timelineRows(calendarEntries(child.records).filter(r=>dateKey(r.at)===selectedDate));
         combinedRows.push(...rows.map(row=>({...row,owner:id})));
         const cfg=child.config;
@@ -2133,7 +2140,7 @@ function pairClick(e){
 }
 
 function childCard(id){
-    const age=ageLabels(children[id].profile.birthDate)?.[0].replace('已出生 ','第 ')||'未设生日';
+    const age=ageSummary(children[id].profile.birthDate).split(' · ')[0]||'未设生日';
     return '<button data-child="'+id+'" aria-pressed="'+(!combined()&&currentChild===id)+'">'+portraitFor(id)+
         '<span><b>'+childName(id)+'</b><small>'+age+'</small></span>'+icon('checked')+'</button>';
 }
@@ -2142,59 +2149,117 @@ function drawChildren(){
     window.twinName=twins?profile.name:'';
     one('.baby').classList.toggle('twins',twins);
     const all=$('recordsView').classList.contains('active')?'<button data-child="all" aria-pressed="'+combined()+'">全部</button>':'';
-    $('childTabs').innerHTML=twins?all+children.map((_,i)=>childCard(i)).join(''):'';
-    $('childTabs').classList.toggle('many',children.length>2);
+    $('childTabs').innerHTML=twins?all+activeIds().map(childCard).join(''):'';
+    $('childTabs').classList.toggle('many',activeIds().length>2);
     const tabs=$('childTabs'),active=tabs.querySelector('[aria-pressed=true]');
     if(active&&tabs.scrollWidth>tabs.clientWidth)tabs.scrollLeft=active.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
 }
+const activeIds=()=>children.flatMap((d,i)=>d.profile.archived?[]:[i]);
+let homeDefault=0;
+const scenes=new Map(),sceneNames={single:'单宝宝',twins:'双胞胎',siblings:'二胎家庭'};
+function familyRow(id){
+    const data=children[id].profile;
+    return '<button class="pref-row" data-profile="'+id+'">'+portraitFor(id)+'<b>'+childName(id)+'</b><small>'+(ageSummary(data.birthDate).split(' · ')[0]||'未设生日')+'</small><i>'+(data.archived?'恢复':'›')+'</i></button>';
+}
 function drawFamily(){
-    $('addBaby').hidden=!twins&&children.length>1;
-    $('myBaby').hidden=twins;
-    $('familyChildren').innerHTML=twins?children.map((_,id)=>'<button class="pref-row" data-profile="'+id+'">'+portraitFor(id)+'<b>'+childName(id)+'</b><small>'+(id===currentChild?'当前宝宝':'宝宝资料')+'</small><i>›</i></button>').join(''):'';
-    $('pickScene').textContent=twins?(children.some(d=>d.profile.previewId)||children.length>2?'多宝宝演示 ⌄':'双胞胎演示 ⌄'):'单宝宝演示 ⌄';
+    children[currentChild].profile=profile;
+    const ids=activeIds(),archived=children.flatMap((d,i)=>d.profile.archived?[i]:[]);
+    $('myBaby').hidden=ids.length!==1;
+    $('familyChildren').innerHTML=ids.length>1?ids.map(familyRow).join(''):'';
+    $('familyHome').hidden=ids.length<2;
+    $('familyHome').querySelector('small').textContent=homeDefault==='all'?'全部宝宝':children[homeDefault]?.profile.name||'宝宝';
+    $('pastBabies').hidden=!archived.length;
+    $('pastBabies').innerHTML='<h4>已收起</h4>'+archived.map(familyRow).join('');
+    const custom=importedPreview||children.some(d=>d.profile.previewId);
+    $('pickScene').textContent=(custom&&children.length>1?'多宝宝':sceneNames[scene])+'演示 ⌄';
+    $('archiveBaby').hidden=ids.length<2;
     familyCount();
 }
-function changeScene(enable,copy=true){
+function displayHome(id,saveDefault=false){
+    const ids=activeIds();
+    twins=ids.length>1;
+    homeDefault=viewChild=twins&&id==='all'?'all':ids.includes(id)?id:ids[0];
+    if(saveDefault&&scene!=='single'&&!importedPreview&&!children.some(d=>d.profile.previewId))remember(scene+'Default',String(homeDefault));
+    switchChild(viewChild==='all'?(ids.includes(currentChild)?currentChild:ids[0]):viewChild);
+    drawChildren();renderHistory();mine(personal);
+}
+function archiveBaby(){
+    if(activeIds().length<2)return;
+    if([...timed,...routines.keys()].some(running))return showToast('请先结束这位宝宝正在进行的计时');
+    if(!confirm('收起「'+profile.name+'」？首页和成长将隐藏这位宝宝。记录和照片会保留，可在「我的家庭」恢复。'))return;
+    profile.archived=true;
+    children[currentChild]=captureChild();
+    displayHome(homeDefault);
+    showToast('已收起，可在「我的家庭」恢复');
+}
+function familyOptions(){
+    return activeIds().map(i=>'<option value="'+i+'">'+childName(i)+'</option>').join('')+'<option value="all">全部宝宝</option>';
+}
+function changeScene(next,copy=true){
     closeSheet();
-    if(enable&&!children[1])children[1]=makeTwin(copy);
-    twins=enable;
-    const saved=recall('twinView');
-    viewChild=saved!=null&&children[Number(saved)]?Number(saved):'all';
-    switchChild(!twins||viewChild==='all'?0:viewChild);
-    renderHistory();
-    drawChildren();
-    drawFamily();
+    if(next===scene)return;
+    children[currentChild]=captureChild();
+    scenes.set(scene,{group:children.slice(),currentChild,viewChild,homeDefault,draftSpace,importedPreview,growth:milestones.familyState()});
+    scene=next;
+    let state=scenes.get(next);
+    if(!state){
+        const first=scenes.get('single').group[0];
+        const little={profile:{name:'小沅',gender:'女',birthDate:dayAt(-40)},records:structuredClone(sampleDiary),
+            relatives:[],preferences:{...defaultPreferences},localStorage:previewStorage(),config:structuredClone(first.config),order:[...first.order],folded:new Set(first.folded)};
+        const group=[little];
+        if(next==='twins'){
+            const twin=makeTwin(copy);
+            twin.profile.birthDate=little.profile.birthDate;
+            group.push(twin);
+        }else{
+            const today=now();today.setFullYear(today.getFullYear()-3);
+            const big={...little,profile:{name:'小沅',gender:'女',birthDate:dateKey(today)},records:[
+                {id:'older-sleep',type:'sleep',at:ago(185),minutes:72},
+                {id:'older-height',type:'measurement',metric:'height',value:96,at:ago(1440),detail:'身高 96 cm'}],
+                config:structuredClone(backupDefaults),localStorage:previewStorage(),relatives:[],preferences:{...defaultPreferences},folded:new Set(['care']),order:[...defaultOrder]};
+            big.config.cards=['sleep','stool',...activities.map(a=>a[0])];
+            little.profile={name:'小满',gender:'男',birthDate:dayAt(-42)};
+            group.splice(0,1,big,little);
+        }
+        const saved=recall(next+'Default')??(next==='twins'?recall('twinView'):null);
+        const target=['0','1','all'].includes(saved)?(saved==='all'?'all':Number(saved)):next==='siblings'?1:'all';
+        state={group,currentChild:target==='all'?0:target,viewChild:target,homeDefault:target,draftSpace:next,importedPreview:false};
+    }
+    children.splice(0,children.length,...state.group);
+    ({viewChild,homeDefault,draftSpace,importedPreview}=state);
+    twins=activeIds().length>1;
+    milestones.loadFamily(state.growth,next);
+    filter='all';
+    switchChild(state.currentChild,true);
+    milestones.render();
+    renderHistory();drawChildren();drawFamily();
     const url=new URL(location.href);
-    url.searchParams.set('scene',enable?'twins':'single');
+    url.searchParams.set('scene',next);
     history.replaceState(history.state,'',url);
     if($('settingsView').classList.contains('active'))mine(personal);
 }
 function scenePicker(){
-    const multiple=children.some(c=>c.profile.previewId)||children.length>2;
-    let exists=!!children[1]||!!recall('twin-layout');
-    try{exists ||= !!(importedPreview?privatePrefs:window.localStorage).getItem('twin-'+configKey);}catch{}
-    sheet('切换演示场景',`<div id="scenes">
-        <button data-scene="single" aria-pressed="${!twins}"><span>${portraitFor(0)}</span><b>单宝宝</b>${icon('checked')}</button>
-        <button data-scene="twins" aria-pressed="${twins}"><span>${portraitFor(0)}<img alt="" src="${defaultPortrait(1)}"></span><b>${multiple?'多宝宝':'双胞胎'}</b>${icon('checked')}</button>
-        ${!exists?'<label><input type="checkbox" id="copyHome" checked>为小满沿用'+childName(0)+'的事项和布局</label>':''}
-        ${twins&&children.length===2?'<button id="copyCurrent">为'+childName(currentChild)+'沿用'+childName(1-currentChild)+'的首页布局</button>':''}
-        <p class="hint">每个宝宝分别记录、独立计时。切换场景保留本次操作，刷新后恢复演示日记。</p>
-        <small>沅点 · ${$('previewVersion').textContent}</small></div>`);
+    sheet('切换演示场景','<div id="scenes">'+Object.entries(sceneNames).map(([key,name])=>
+        '<button data-scene="'+key+'" aria-pressed="'+(scene===key)+'"><span><img alt="" src="'+defaultPortrait(0)+'">'+(key==='single'?'':'<img alt="" src="'+defaultPortrait(1)+'">')+'</span><b>'+name+'<small>'+
+        (scenes.has(key)||key===scene?'本次预览 · '+(key===scene?children:scenes.get(key).group).length+' 位宝宝':key==='siblings'?'大宝 3 岁 · 二宝 42 天':key==='twins'?'同龄宝宝 · 一起记录':'一位宝宝')+'</small></b>'+icon('checked')+'</button>').join('')+
+        (scene!=='twins'&&!scenes.has('twins')?'<label><input type="checkbox" id="copyHome" checked>双胞胎沿用当前宝宝的首页布局</label>':'')+
+        (activeIds().length===2?'<button id="copyCurrent">为'+childName(currentChild)+'沿用'+childName(activeIds().find(i=>i!==currentChild))+'的首页布局</button>':'')+
+        '<p class="hint">各场景独立。切换保留本次操作，刷新后恢复示例。</p><small>沅点 · '+$('previewVersion').textContent+'</small></div>');
     if($('copyCurrent'))$('copyCurrent').onclick=()=>{
-        const other=children[1-currentChild];
+        const other=children[activeIds().find(i=>i!==currentChild)];
         if(!confirm('复制首页分组顺序和折叠状态？不会更改事项、记录或计时。'))return;
         order=[...other.order];folded=new Set(other.folded);
         saveLayout();arrangeHome();renderHistory();closeSheet();showToast('已复制首页布局');
     };
     $('scenes').onclick=e=>{
         const button=e.target.closest('[data-scene]');
-        if(button)changeScene(button.dataset.scene==='twins',$('copyHome')?.checked??true);
+        if(button)changeScene(button.dataset.scene,$('copyHome')?.checked??true);
     };
 }
 function selectChild(value){
     if($('recordsView').classList.contains('active')||viewChild!=='all'){
         viewChild=value;
-        remember('twinView',String(viewChild));
+        if(scene==='twins'&&!importedPreview&&!children.some(d=>d.profile.previewId||d.profile.archived)&&recall('twinsDefault')==null)remember('twinView',String(viewChild));
     }
     if(value!=='all')switchChild(value);
 }
@@ -2202,11 +2267,30 @@ let draftSpace='sample';
 window.diaryIdentity=()=>draftSpace+'-'+currentChild+'-'+(profile.previewId||'');
 function newBaby(){
     sheet('添加宝宝',`<form id="newChildForm">
+        <label id="childPhoto"><img src="${defaultPortrait(children.length)}" alt="">选择头像<input type="file" accept="image/*"><input type="hidden" id="photoChanged"></label>
         <div class="field"><label for="childName">宝宝昵称</label><input id="childName" maxlength="20" required placeholder="例如，小禾"></div>
         <div class="field"><label for="childBirth">出生日期</label><input id="childBirth" type="date" required max="${dayAt(0)}"></div>
         <div class="field"><label for="childGender">性别</label><select id="childGender"><option value="">暂不填写</option><option>女</option><option>男</option></select></div>
-        <p class="hint">新宝宝从空白日记开始，记录与计时独立。演示刷新后还原，可在设置中导出备份。</p>
+        <div class="field"><label for="childHome">首页默认显示</label><select id="childHome"><option value="new">新宝宝</option>${familyOptions()}</select></div>
+        <label class="copyLayout"><input type="checkbox" id="childCopy">沿用${childName(currentChild)}的首页布局</label>
+        <p class="hint">仅复制分组顺序和折叠状态。记录与计时独立，刷新前请先导出备份。</p>
         <div class="editActions"><button class="save">添加宝宝</button></div></form>`);
+    let photo=null;
+    const save=one('#newChildForm .save'),preview=one('#childPhoto img'),changed=$('photoChanged');
+    one('#childPhoto input').onchange=async e=>{
+        const file=e.target.files[0];
+        if(!file)return;
+        const url=URL.createObjectURL(file),img=new Image();
+        save.disabled=e.target.disabled=true;
+        try{
+            img.src=url;await img.decode();
+            const canvas=document.createElement('canvas'),edge=Math.min(img.naturalWidth,img.naturalHeight);
+            canvas.width=canvas.height=320;
+            canvas.getContext('2d').drawImage(img,(img.naturalWidth-edge)/2,(img.naturalHeight-edge)/2,edge,edge,0,0,320,320);
+            preview.src=photo=canvas.toDataURL('image/jpeg',.88);changed.value='yes';
+        }catch{showToast('照片无法读取，请换一张');}
+        finally{URL.revokeObjectURL(url);save.disabled=e.target.disabled=false;}
+    };
     $('newChildForm').onsubmit=e=>{
         e.preventDefault();
         const name=$('childName').value.trim();
@@ -2217,21 +2301,43 @@ function newBaby(){
         const info={name,birthDate,gender:$('childGender').value,previewId:crypto.randomUUID()};
         children.push({profile:info,records:[],preferences:{...defaultPreferences},localStorage:previewStorage(),
             config:structuredClone(backupDefaults),order:[...defaultOrder],folded:new Set(['activity','growth']),relatives:[]});
+        if(photo)children[id].localStorage.setItem(avatarKey,photo);
+        if($('childCopy').checked){children[id].order=[...order];children[id].folded=new Set(folded);}
+        const choice=$('childHome').value;
         milestones.addChild(id);
-        closeSheet();twins=true;viewChild='all';remember('twinView','all');
-        switchChild(id);drawFamily();drawChildren();showToast('已添加 '+name);
+        closeSheet();
+        if(choice==='all')switchChild(id);
+        displayHome(choice==='new'?id:choice==='all'?'all':Number(choice));
+        showToast('已添加 '+name);
     };
 }
 function initChildren(){
     $('addBaby').onclick=newBaby;
     children[0]=captureChild();
+    sampleDiary=structuredClone(records);
+    $('archiveBaby').onclick=archiveBaby;
+    $('pastBabies').onclick=e=>{
+        const btn=e.target.closest('[data-profile]');
+        if(!btn)return;
+        const id=Number(btn.dataset.profile);
+        if(!confirm('恢复「'+children[id].profile.name+'」？将重新出现在首页和成长中。'))return;
+        delete children[id].profile.archived;
+        displayHome(homeDefault);showToast('已恢复宝宝');
+    };
+    $('familyHome').onclick=()=>{
+        sheet('首页默认显示','<div id="scenes">'+[...activeIds(),'all'].map(id=>'<button data-home="'+id+'" aria-pressed="'+(id===homeDefault)+'">'+(id==='all'?'全部宝宝':portraitFor(id)+childName(id))+icon('checked')+'</button>').join('')+'</div>');
+        $('scenes').onclick=e=>{
+            const id=e.target.closest('[data-home]')?.dataset.home;
+            if(id!=null){closeSheet();displayHome(id==='all'?id:Number(id),true);}
+        };
+    };
     one('.baby').insertAdjacentHTML('afterbegin','<div id="childTabs" aria-label="切换宝宝"></div>');
     $('myBaby').insertAdjacentHTML('beforebegin','<div id="familyChildren"></div>');
     $('myBaby').parentElement.previousElementSibling.insertAdjacentHTML('beforeend','<button id="pickScene"></button>');
     $('sceneMenu').onclick=$('pickScene').onclick=scenePicker;
     $('familyChildren').onclick=e=>{
         const btn=e.target.closest('[data-profile]');
-        if(btn){selectChild(Number(btn.dataset.profile));mine(babyInfo);}
+        if(btn){switchChild(Number(btn.dataset.profile));mine(babyInfo);}
     };
     $('childTabs').onclick=e=>{
         const btn=e.target.closest('[data-child]');
@@ -2244,7 +2350,8 @@ function initChildren(){
     };
     window.refreshChildren=drawChildren;
     drawFamily();
-    if(new URLSearchParams(location.search).get('scene')==='twins')changeScene(true);
+    const requested=new URLSearchParams(location.search).get('scene');
+    if(['twins','siblings'].includes(requested))changeScene(requested);
 }
 function entryOwner(k,previous){
     const group=one('.entryFields');
@@ -2257,7 +2364,7 @@ function entryOwner(k,previous){
     group.before(owner);
     owner.onclick=()=>{
         if($('ownerChoice'))return $('ownerChoice').remove();
-        owner.insertAdjacentHTML('afterend','<div id="ownerChoice">'+children.map((_,id)=>id===currentChild?'':'<button type="button" data-to="'+id+'">'+portraitFor(id)+(previous?'将原记录转移给':'切换至')+childName(id)+' ›</button>').join('')+'</div>');
+        owner.insertAdjacentHTML('afterend','<div id="ownerChoice">'+activeIds().map(id=>id===currentChild?'':'<button type="button" data-to="'+id+'">'+portraitFor(id)+(previous?'将原记录转移给':'切换至')+childName(id)+' ›</button>').join('')+'</div>');
         $('ownerChoice').onclick=e=>{
             const targetButton=e.target.closest('[data-to]');
             if(!targetButton)return;
@@ -2351,8 +2458,8 @@ const openImport=diaryTransfer({
     defaults:()=>({config:structuredClone(backupDefaults),order:defaultOrder,folded:['activity','growth'],milestones:[]}),
     read(){
         children[currentChild]=captureChild();
-        const diaries=twins?children:children.slice(0,1);
-        return {children:diaries.map(backupChild),appearance:$('appearance').value,size:$('textSize').value,nickname:$('nickname').textContent};
+        const diaries=children;
+        return {homeDefault,children:diaries.map(backupChild),appearance:$('appearance').value,size:$('textSize').value,nickname:$('nickname').textContent};
     },
     session:()=>({currentChild,viewChild,families:children.map(c=>c.relatives)}),
     apply(data,context){
@@ -2363,9 +2470,11 @@ const openImport=diaryTransfer({
         trend.metric='overview';
         milestones.restore(data.children.map(d=>d.milestones));
         children.splice(0,children.length,...diaries);
-        twins=diaries.length>1;
-        viewChild=context?.viewChild??(twins?'all':0);
-        switchChild(context?.currentChild??0,true);
+        const ids=activeIds();
+        twins=ids.length>1;
+        homeDefault=ids.includes(data.homeDefault)?data.homeDefault:twins?'all':ids[0];
+        viewChild=context?.viewChild??homeDefault;
+        switchChild(context?.currentChild??(viewChild==='all'?ids[0]:viewChild),true);
         drawFamily();
         if(data.nickname)$('nickname').textContent=data.nickname;
         $('appearance').value=data.appearance||'auto';

@@ -130,7 +130,7 @@ const milestones = (() => {
         const today = dateKey(now());
         byId('keepGrowth').checked=!imported&&kept.has(currentChild);
         byId('keepGrowth').disabled=imported||loading||!!profile.previewId;
-        byId('keepGrowth').closest('footer').hidden=!!profile.previewId;
+        byId('keepGrowth').closest('footer').hidden=imported||!!profile.previewId;
         byId('keepGrowth').parentElement.title=imported?'导入预览仅在本页有效':'';
         hub.draw(items);
         const rows = items.filter(item => !item.story && (filter === 'all' || filter === item.type))
@@ -549,7 +549,27 @@ const milestones = (() => {
             .sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time))[0];
         return next&&{title:next.title,time:when(next)};
     }
-    return {render,switchChild,snapshot,restore,nextAppointment,addChild(id){
+    function familyState(){
+        return {currentChild,items,previousBirthday,planBirthday,draftPlan,imported,others:new Map(diaries),saved:[...kept]};
+    }
+    function loadFamily(state,scene){
+        hub.reset();diaries.clear();kept.clear();filter='all';stage='open';
+        if(state){
+            ({currentChild,items,previousBirthday,planBirthday,draftPlan,imported}=state);
+            state.others.forEach((v,i)=>diaries.set(i,v));
+            state.saved.forEach(id=>kept.add(id));
+        }else{
+            currentChild=0;previousBirthday=planBirthday=draftPlan=null;
+            imported=scene==='siblings';
+            items=samples(0);
+            if(imported){
+                items=[{...items[0],title:'3 岁体检',template:null}];
+                const younger=samples(1);younger[0].day=dateKey(now());
+                diaries.set(1,{items:younger});
+            }
+        }
+    }
+    return {render,switchChild,snapshot,restore,nextAppointment,familyState,loadFamily,addChild(id){
         changed.add(id);kept.delete(id);diaries.set(id,{items:[]});
     },list(key){stage='open';filter=key;render();}};
 })();
