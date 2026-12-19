@@ -226,3 +226,25 @@ html.night{
 #itemLog .recentRow{min-height:48px;color:var(--text)}
 #itemLog b{font-size:.85rem;font-weight:500}
 #itemDetail [hidden]{display:none}
+#toast.show #viewSaved{pointer-events:auto;background:none;border:0;color:#feebb6;padding:8px;font:inherit}
+.axisRow.justSaved{animation:revealEntry 2.5s ease-out}
+@keyframes revealEntry{from,40%{background:var(--tone)}to{background:transparent}}
+#commonGroup #feedingTotal{font-size:.8rem;padding-inline:5px}
+#commonGroup .fold{gap:4px}
+#tiles .record-heading{white-space:nowrap}
+#tiles .record-row.sleep .record-copy small{font-size:.72rem}
+.feedOption i{font-style:normal}
+@media(max-width:365px){
+ #commonGroup #feedingTotal{font-size:.74rem;padding:0}
+ #commonGroup #mode{padding:0 6px;font-size:.75rem}
+ #tiles .record-heading b{font-size:.86rem}
+ #tiles .record-copy small{font-size:.71rem}
+}
+#axisTools #axisMore:has(option:checked:not([value=all])){width:6.8em}
+#axisSummary{display:flex;flex-wrap:wrap;gap:3px 8px}
+#axisSummary span{white-space:nowrap}
+@media(max-width:365px){
+ #axisTools:has(option:checked:not([value=all])) button[data-filter]{padding-inline:4px}
+ #axisTools #axisMore:has(option:checked:not([value=all])){padding-inline:3px;width:6.5em}
+ #tiles .record-row.sleep .record-copy small{font-size:.7rem}
+}
