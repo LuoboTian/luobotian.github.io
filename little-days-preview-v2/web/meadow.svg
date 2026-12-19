@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="168" viewBox="0 0 240 168" fill="none">
+  <defs>
+    <linearGradient id="hill" x1="0" x2="1">
+      <stop stop-color="#c5ddc1" stop-opacity="0"/><stop offset=".46" stop-color="#c5ddc1"/><stop offset="1" stop-color="#b7d3b5"/>
+    </linearGradient>
+    <g id="flower"><path d="M0 0v13m0-4 5-3" stroke="#528366" stroke-width="1.8" stroke-linecap="round"/><path fill="#fffdf2" d="M0-3C-6-11-11-2-4 0c-9 5 1 10 4 4 3 7 12 1 5-4 8-4 0-11-5-3"/><circle r="2.5" fill="#efae51"/></g>
+    <path id="ear" d="M0 0C-13-36-1-52 9-37 16-27 15-13 14 1" fill="#fffdf4"/>
+  </defs>
+  <circle cx="192" cy="42" r="19" fill="#f7c577"/>
+  <g stroke="#efb760" stroke-width="2.6" stroke-linecap="round">
+    <path d="M192 13V8m20 14 4-4m5 24h5m-14 20 4 4m-24 5v5m-20-14-4 4m-5-24h-5m14-20-4-4"/>
+  </g>
+  <path d="M42 64q1-7 9-7c0-14 21-17 24-1q11-1 12 8zM182 82q1-7 9-7c3-14 21-15 24 0q10 0 11 7z" fill="#fff" opacity=".8"/>
+  <path d="M2 168Q66 145 115 116T240 92V168" fill="url(#hill)"/>
+  <path d="M195 150q9-59 24-55c10 3-6 27-9 33 41-52 41-5 6 9l-4 14z" fill="#6da385"/>
+  <path d="M199 149q-4-32-16-34t0 22q-25-14-22 1l9 14z" fill="#88b695"/>
+  <g transform="translate(124 81) rotate(-9)">
+    <use href="#ear" x="-17"/><use href="#ear" x="4"/>
+    <path d="M-11-7q-6-32 0-27 5 7 5 25m16 0q-4-28 0-26 6 5 5 28" fill="#f5c6b2"/>
+    <path d="M-13 32q-16 10-17 41h59Q27 42 12 32" fill="#fdf9ec"/>
+    <path d="M-34 12c0-35 65-35 66 1 1 17-11 25-32 25s-34-9-34-26" fill="#fffdf4"/>
+    <ellipse cx="-22" cy="20" rx="6" ry="3.5" fill="#f6c5ac"/><ellipse cx="15" cy="20" rx="6" ry="3.5" fill="#f6c5ac"/>
+    <g fill="#485349"><ellipse cx="-16" cy="12" rx="2" ry="2.7"/><ellipse cx="7" cy="12" rx="2" ry="2.7"/></g>
+    <path d="m-6 17 2 1 2-1m-2 1v2" stroke="#865f46" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.6"/>
+    <path d="M-20 36q18 5 40-1l2 7q-21 8-43 1z" fill="#e7a064"/>
+    <path d="M7 41q7 19 27 15l-3-12-16-4" fill="#ecad70"/>
+  </g>
+  <path d="M30 168q48-44 123-26t87-14v40" fill="url(#hill)"/>
+  <path d="M84 168q43-26 84-17t72-17v34" fill="#a3c8a3"/>
+  <use href="#flower" transform="translate(83 134) rotate(-15) scale(.86)"/>
+  <use href="#flower" transform="translate(180 143) rotate(8) scale(.8)"/>
+  <use href="#flower" transform="translate(221 141) rotate(12) scale(.52)"/>
+</svg>

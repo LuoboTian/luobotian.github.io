@@ -1,0 +1,96 @@
+/* Compact record groups */
+#night,.blockTitle button,#careToggle,.feedOption,.sizes button,.volume button{
+  background:none;color:var(--green);border:0;font:inherit;padding:0;min-height:44px;
+  display:flex;align-items:center;justify-content:center;gap:5px
+}
+#night{width:40px;margin-left:4px;border-radius:50%;flex:none}
+.baby{margin:14px 0}
+.baby .version{font-size:10px}
+.switcher{margin-bottom:8px}
+.blockTitle,#careToggle{display:flex;align-items:center;width:100%;font-weight:650;color:var(--ink);min-height:43px;font-size:.96rem;gap:9px}
+.blockTitle button,#careToggle span:last-child{font-size:.8rem;font-weight:500}
+.blockTitle #mode{border-radius:14px;background:var(--green-light);padding:0 10px;min-height:29px;font-weight:550}
+#settingsItems,#careToggle span:last-child{margin-left:auto;color:var(--green)}
+#settingsItems .line{width:17px}
+#dashboard [hidden]{display:none}
+#tiles{gap:7px}
+.record-row{border-radius:17px}
+.record-row .record-info{padding:11px 0 11px 12px;gap:10px}
+.record-row .record-copy{flex:1;grid-template-columns:auto 1fr;align-items:center;gap:4px}
+.record-heading{grid-area:1/1;gap:3px}
+.record-heading b{font-size:1rem}
+.record-caption{grid-area:2/1/3/3;font-weight:450;font-size:.84rem}
+.record-copy small{grid-area:1/2;text-align:right;font-size:.76rem;line-height:1.25}
+.record-row .record-action{min-width:76px;border-radius:13px;font-size:.88rem}
+#careGroup{margin-top:7px}
+#careToggle small{font-size:.8rem;color:var(--green);font-weight:550}
+.meter{width:63px;height:5px;background:var(--line);border-radius:6px;overflow:hidden}
+.meter i{display:block;background:var(--green);height:100%;transition:width .2s}
+#dailyItems{background:var(--white);border-radius:18px;padding:0 12px}
+#dailyItems .record-row{border-radius:0;background:none;padding:0}
+#dailyItems .record-row+.record-row{border-top:1px solid var(--line)}
+#dailyItems .record-info{padding:10px 0}
+#dailyItems .record-action{background:var(--tone);min-height:40px}
+#dailyItems .done .record-action{background:var(--green-light);color:var(--green)}
+#dailyItems .done .record-caption{color:var(--green)}
+#dailyItems .art{width:34px;height:34px}
+#sizesTitle{margin-top:5px}
+#homeGrowth:not([hidden]){margin-top:0}
+#undoDaily{background:none;border:0;font:inherit;color:inherit;text-decoration:underline;margin-left:10px}
+.feedOption{background:var(--white);text-align:left;gap:12px;padding:16px;width:100%;margin:10px 0;border:1px solid var(--line);border-radius:18px;color:var(--ink)}
+.feedOption span{flex:1}
+.feedOption small{display:block;font-size:.81rem;margin-top:6px;color:var(--muted)}
+.feedOption[aria-pressed=true]{border-color:var(--green);background:var(--green-light);color:var(--green)}
+.sizes,.volume{display:flex;align-items:center;gap:7px;margin:12px 0;justify-content:space-between}
+.volume{padding:10px 6px}
+.volume input{width:6.5rem;font:600 2rem system-ui;text-align:center;background:none;border:none;color:var(--ink)}
+.volume button,.sizes button{background:var(--white);border-radius:15px;width:48px;font-size:1.3rem}
+.sizes button{flex:1;font-size:.89rem}
+.sizes [aria-pressed=true]{color:var(--white);background:var(--green)}
+#appearance{margin-left:auto;border:0;font:inherit;background:none;color:var(--green)}
+@media(max-width:365px){
+ .baby .version{font-size:9px;padding:3px}
+ #night{width:32px}
+ .record-row .record-info{gap:6px;padding-left:8px}
+ .record-row .art{width:30px;height:30px}
+ .record-row .record-action{min-width:68px}
+ .record-copy small{font-size:.71rem}
+ .record-heading b{font-size:.93rem}
+ .blockTitle,#careToggle{gap:6px}
+}
+/* Night palette */
+html.night{
+ color-scheme:dark;--paper:#161e20;--white:#232e30;--ink:#e0dfd5;--muted:#a4b0ac;--line:#384445;
+ --green:#9bc9ac;--green-light:#2a4039;--peach:#48332a;
+ --item0:#a4d8b9;--item1:#c0b9eb;--item2:#ddb38f;--item3:#ebbb81;--item4:#a0cbe4;--item5:#ecabbf;
+ --item6:#8bcec9;--item7:#d5b1e1;--item8:#e19b8e;--item9:#ced897;--item10:#a9c2db;--item11:#c1bdaf
+}
+.night body,.night .device,.night .sheet,.night .nav,.night dialog,.night .diary-content,.night #milestoneSheet{background:var(--paper);color:var(--ink)}
+.night .art,.night .avatar,.night .moments{filter:brightness(.81) saturate(.83)}
+.night :is(.calendar-strip,.switcher,.version,.chip,.close,.panel,.pref-row,.routine-option,.routine-summary,.field input,.field select,.choices button,.configRow,.ms-card,.stats-grid,.measurement label,.metric-select,.trend-summary,.periods,.kin-group,.person),
+.night #axisTools :is(button,select):not([aria-pressed=true]),.night .record-row:not(.timing) .record-action{background:var(--white);color:var(--ink)}
+.night .record-row:not(.timing) .record-action{color:var(--text);background:#121b1cbf}
+.night .switcher button[aria-pressed=true],.night .chip.selected,.night .itemGrid label:has(:checked),.night .periods button[aria-pressed=true]{background:var(--green-light);color:var(--green)}
+.night :is(.nav button,.calendar-date,.calendar-date small,.hint,.switcher button,.axisRow small,.trend-labels,.trend-summary div,.record-heading i,.last-size,.kin-note,.pref-row small,.growth-curve div),.night #homeGrowth small,.night #axisSummary,.night #dayDetail,.night #dayCaption,.night #setBirthDate{color:var(--muted)}
+.night #dayCaption,.night .field label,.night .calendar-date{color:var(--ink)}
+.night .nav button.active,.night .calendar-strip button:not(.calendar-date),.night #axisTools #axisOrder{color:var(--green)}
+.night .save,.night #axisTools [aria-pressed=true],.night #live button,.night .record-row.timing .record-action,.night .add-record,.night .sizes [aria-pressed=true]{background:#91bda3;color:#122921}
+.night .axisRow:before,.night .axisRow:after{background:var(--line)}
+.night #axisTools #axisOrder{background:none}
+.night :is(input,select,textarea){color:var(--ink);background:var(--white)}
+.night .sheet .save.delete-record{color:#efa59d;background:#432c30}
+.night #milestonesView,.night #milestoneSheet{--ms-muted:var(--muted);--ms-green:var(--green);--ms-line:var(--line)}
+#toast.show #undoDaily{pointer-events:auto;min-height:36px}
+.night #milestonesView .ms-next,.night #kin .kin-baby{background:linear-gradient(115deg,#293f38,#213532);color:var(--ink)}
+.night .ms-next:before{display:none}
+.night .ms-next small,.night .ms-next .ms-note,.night #kin .kin-baby small{color:var(--green)}
+.night #milestonesView .ms-bag,.night #milestoneFilters,.night #milestoneTypes,.night #scanNote,.night #trendDetail,.night .kin-view,.night #kin .kin-roles button[aria-pressed=true],.night .routine-frequency label:has(:checked){background:var(--green-light);border-color:var(--line);color:var(--green)}
+.night .ms-icon{background:#152124;color:var(--green)}
+.night .ms-icon.checkup{color:var(--item4)}
+.night .ms-icon.visit{color:var(--item3)}
+.night .growth-curve text{fill:var(--muted)}
+.night .growth-curve .line,.night #homeGrowth .line{color:var(--green)}
+.night #axisTools select:has(option:checked:not([value=all])){background:var(--green-light);color:var(--green)}
+#toast{max-width:94vw;white-space:normal;overflow-wrap:anywhere;width:max-content}
+#dailyItems .record-copy,.custom-row .record-copy{display:flex;flex-direction:column;align-items:flex-start}
+.custom-row .record-heading{max-width:100%}
