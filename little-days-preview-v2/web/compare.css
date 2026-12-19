@@ -369,28 +369,24 @@ html.night{
 /* Baby switcher and isolated demo scenes */
 #sceneMenu{border:0;background:var(--green-light);color:var(--green);font-size:.74rem;padding:7px 9px;white-space:nowrap;position:relative;inset:auto}
 #sceneMenu::before{content:'';position:absolute;inset:-8px 0}
-#childTabs:empty,#otherTimers:empty,#familyChildren:empty,#myBaby[hidden],.twins>.identity,.twins>.avatar{display:none}
+#childTabs:empty,#familyChildren:empty,#myBaby[hidden],.twins>.identity,.twins>.avatar{display:none}
 .baby.twins{gap:7px;align-items:center;margin:10px 0}
 .twins #night{margin:0;width:34px}
 #childTabs{display:flex;gap:6px;flex:1;min-width:0}
-#childTabs button,#otherTimers button,#entryOwner,#ownerChoice,#pickScene,#scenes button{
+#childTabs button,#entryOwner,#ownerChoice,#pickScene,#scenes button{
     display:flex;align-items:center;gap:6px;background:transparent;color:var(--ink);font:inherit;border:0;text-align:left;padding:0
 }
 #childTabs button{flex:1;min-width:0;position:relative;padding:6px;border-radius:18px;min-height:58px;background:var(--white);border:1.5px solid transparent}
 #childTabs button[aria-pressed=true],#scenes button[aria-pressed=true]{background:var(--green-light);border-color:var(--green);color:var(--green)}
-#childTabs img,#familyChildren img,#scenes img,#otherTimers img,#entryOwner img,#ownerChoice img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
+#childTabs img,#familyChildren img,#scenes img,#entryOwner img,#ownerChoice img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
 #childTabs span{min-width:0}
 #childTabs b,#childTabs small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #childTabs b{font-size:1rem}
 #childTabs small{margin-top:2px;font-size:.7rem;color:var(--muted)}
 #childTabs .line{position:absolute;left:28px;bottom:6px;background:var(--green);color:var(--paper);border-radius:50%;width:16px;height:16px;padding:2px;stroke-width:3}
 #childTabs [aria-pressed=false] .line,#scenes [aria-pressed=false] .line{visibility:hidden}
-#otherTimers{flex:none;margin:0 0 9px}
-#otherTimers button{width:100%;min-height:44px;padding:6px 12px 6px 9px;background:var(--white);border-radius:15px;font-size:.9rem}
-#otherTimers img,#entryOwner img,#ownerChoice img{height:26px;width:26px}
-#otherTimers b,#entryOwner b,#familyChildren b{max-width:36%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#otherTimers button>span{margin-left:auto;display:flex;flex-wrap:wrap;gap:3px 12px;justify-content:end;color:var(--green);font-size:.85rem;font-variant-numeric:tabular-nums}
-#otherTimers i{font-style:normal;color:var(--muted)}
+#entryOwner img,#ownerChoice img{height:26px;width:26px}
+#entryOwner b,#familyChildren b{max-width:36%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #personal h3:has(#pickScene){display:flex;align-items:center;margin:5px 8px 0}
 #personal #pickScene{margin-left:auto;color:var(--green);min-height:44px;font-size:.85rem}
 #familyChildren:not(:empty)+button+#family{border-top:1px solid var(--line)}
@@ -416,13 +412,63 @@ html.night{
     #childTabs small{font-size:10px}
 }
 
-#otherTimers button>span>span{white-space:nowrap}
-#otherTimers time{font-weight:600}
-#otherTimers button>span{min-width:0}
-#otherTimers button>span>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #childTabs small{font-size:11px}
 #entryOwner:disabled{opacity:1}
 #scenes #copyCurrent{min-height:44px;border:none;color:var(--green);font-size:.9rem;justify-content:center}
 #formBody:has(#entryOwner) .entryFields:empty{display:none}
 #familyChildren .pref-row small{white-space:nowrap}
-#otherTimers button:active,#childTabs button:active{opacity:.75}
+#childTabs button:active{opacity:.75}
+
+/* Twin overview: one shared activity label, two stable touch targets. */
+#childTabs [data-child=all]{flex:0 0 48px;justify-content:center;font-weight:600;font-size:.9rem}
+#childTabs:has([data-child=all]) button{min-height:46px;border-radius:15px;padding:4px;justify-content:center;gap:4px}
+#childTabs:has([data-child=all]) img{width:29px;height:29px}
+#childTabs:has([data-child=all]) small{display:none}
+#childTabs:has([data-child=all]) .line{display:none}
+#childTabs:has([data-child=all]) [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--green)}
+#childTabs:has([data-child=all]) b{font-size:.94rem}
+#recordsView:not(.combined) #combinedCards,.combined #dashboard,.inHistory #combinedCards{display:none}
+#combinedCards{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 0 10px}
+#combinedCards button,.chooseOwner button{border:0;background:none;font:inherit;color:inherit;text-align:left;padding:0;min-height:44px}
+#combinedCards .pairFold{display:flex;align-items:center;gap:8px;width:100%;font-size:.94rem;font-weight:620}
+.pairFold small{font-size:.78rem;color:var(--green);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pairFold .line{margin-left:auto;transform:rotate(90deg);width:17px;color:var(--muted)}
+.pairFold[aria-expanded=false] .line{transform:rotate(-90deg)}
+#combinedCards .pairFold[aria-expanded=false]{border-bottom:1px solid var(--line)}
+.pairCard{display:grid;grid-template-columns:70px minmax(0,1fr);background:var(--tone);border-radius:18px;margin-bottom:6px;color:var(--text);padding:2px 9px 2px 0}
+.pairCard>div:first-child{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;font-size:.85rem;padding:3px;text-align:center;overflow-wrap:anywhere}
+.pairCard .art{width:34px;height:34px}
+.pairCard>div:first-child .line{width:26px;height:26px}
+.pairRow{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:6px;align-items:center;min-height:49px}
+.pairRow+.pairRow{border-top:1px solid color-mix(in srgb,var(--text) 16%,transparent)}
+#combinedCards .pairInfo{display:grid;gap:2px;padding:3px 2px;min-width:0;color:var(--ink)}
+.pairInfo>span{display:flex;align-items:center;gap:5px;min-width:0}
+.pairInfo img,.chooseOwner img{height:19px;width:19px;object-fit:cover;border-radius:50%}
+.pairInfo b,.pairInfo small,.pairInfo em,.combined #axisSummary span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pairInfo b{font-size:.9rem;line-height:1.25}
+.pairInfo em{margin-left:auto;font-style:normal;font-size:.76rem;color:var(--text)}
+.pairInfo small{font-size:.78rem;line-height:1.25;color:var(--muted)}
+.pairInfo time{color:var(--text);font-variant-numeric:tabular-nums;font-weight:650;font-size:.91rem}
+#combinedCards .pairAction{display:flex;gap:4px;align-items:center;justify-content:center;position:relative;isolation:isolate;font-size:.88rem;font-weight:600;white-space:nowrap}
+.pairAction:before{content:'';position:absolute;inset:3px 0;background:var(--white);border-radius:12px;z-index:-1}
+.pairAction .line{width:16px;height:16px}
+#combinedCards .isRunning .pairAction{color:var(--paper)}
+.isRunning .pairAction:before{background:var(--text)}
+#combinedCards button:active{opacity:.62}
+.chooseOwner{display:grid;gap:8px}
+.chooseOwner button{background:var(--white);padding:12px 14px;display:flex;align-items:center;gap:10px;border-radius:16px;overflow-wrap:anywhere}
+.chooseOwner img{width:36px;height:36px}
+.chooseOwner i{margin-left:auto;font-style:normal;color:var(--muted)}
+.combined .axisTitle{flex-wrap:wrap;gap:2px 6px}
+.combined .axisTitle b{font-size:.9rem;overflow-wrap:anywhere}
+.combined .axisTitle span{font-size:.8rem}
+.combined #live{max-height:96px;overflow:auto}
+.combined #live button{min-width:46%;white-space:normal}
+@media(max-width:365px){
+    #childTabs [data-child=all]{flex-basis:42px}
+    #childTabs:has([data-child=all]) img{width:23px;height:23px}
+    .pairCard{grid-template-columns:61px minmax(0,1fr);padding-right:6px}
+    .pairRow{grid-template-columns:minmax(0,1fr) 65px;gap:4px}
+    .pairInfo em{font-size:.7rem}
+    .pairCard>div:first-child{font-size:.78rem}
+}
