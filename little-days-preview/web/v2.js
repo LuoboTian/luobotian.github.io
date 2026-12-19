@@ -92,6 +92,7 @@ one('.timer-tools').insertAdjacentHTML('afterend',`
     <div id="live"></div>
     <div id="dashboard">
         <div id="tiles"></div>
+        <div id="homeGrowth" role="group" aria-label="生长测量"></div>
         <div class="tools"><button id="more">${icon('plus')}更多记录</button><button id="organize">${icon('edit')}自定义</button></div>
         <div class="routine-list" id="routines"></div>
         <button id="rest" class="panel"></button>
@@ -206,8 +207,10 @@ function manageRoutines(){
     sheet('自定义',`<button class="save" id="newRoutine">＋ 新建事项</button>
         <h3 class="routine-title">我的事项</h3>
         <div id="myRoutines" class="routine-list">${[...routines.values()].map(routineSettingsRow).join('')||'<p class="hint">还没有自定义事项</p>'}</div>
+        <label class="routine-option">首页显示身高、体重、头围<input type="checkbox" id="growthVisible" ${$('homeGrowth').hidden?'':'checked'}></label>
         <button id="sortCards" class="routine-link">${icon('edit')}常用记录与排序 <span>${cards.length} / 6　›</span></button>
         <p class="hint">常用记录显示在上方，其他自建事项留在下方。演示修改刷新后还原。</p>`);
+    $('growthVisible').onchange=e=>{$('homeGrowth').hidden=!e.target.checked;};
     $('newRoutine').onclick=()=>editRoutine();
     $('myRoutines').onclick=e=>{
         const button=e.target.closest('[data-config]');
@@ -480,6 +483,7 @@ window.updatePreviewCards=rows=>{
         const action=!today?'补记':timer?(k==='sleep'?'醒来':'结束'):timed.includes(k)?'开始':k==='bottle'?'记录':'记一次';
         return recordRow(k,caption,detail,action,timer);
     }).join('');
+    $('homeGrowth').innerHTML=metrics.map(m=>growthTile(m,selectedDate,true)).join('');
     renderRoutines();
     sleepStats(rows);
     updateTimes();
@@ -508,27 +512,116 @@ setInterval(()=>{
 },1000);
 
 // Growth overview and the full existing appointment list share the same state.
-const metrics=[['身长','cm',[49,50.2,51,52.7,53.5,55.2]],['体重','kg',[3.25,3.36,3.65,4.17,4.42,4.8]],['头围','cm',[34,34.3,35,35.8,36.2,37.1]]];
+// Each metric has its own dates. A missing measurement never borrows another metric's date.
+const metrics=[
+    {key:'height',name:'身高',unit:'cm',sample:[49,50.2,51,52.7,53.5,55.2],path:'M7 3h10v18H7zM7 7h5M7 11h3M7 15h5'},
+    {key:'weight',name:'体重',unit:'kg',sample:[3.25,3.36,3.65,4.17,4.42,4.8],path:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3ZM7 9q5-5 10 0m-5 2 2-4'},
+    {key:'head',name:'头围',unit:'cm',sample:[34,34.3,35,35.8,36.2,37.1],path:'M5 11a7 7 0 0 1 14 0M5 13a7 7 0 0 0 14 0M5 9q-6 3 0 5 7 2 14 0 6-2 0-5M9 9v2m6-2v2'}
+];
+for(const m of metrics){
+    paths[m.key]=m.path;
+    [-40,-33,-26,-17,-9,-1].forEach((offset,i)=>records.push({
+        id:m.key+'-'+i,type:'measurement',metric:m.key,at:new Date(dayAt(offset)+'T09:00').toISOString(),
+        value:m.sample[i],detail:m.name+' '+m.sample[i]+' '+m.unit
+    }));
+}
+function measurements(m,until=dayAt(0)){
+    return records.filter(r=>r.type==='measurement'&&r.metric===m.key&&dateKey(r.at)<=until)
+        .sort((a,b)=>a.at.localeCompare(b.at));
+}
+function shortDay(day){
+    if(day===dayAt(0))return '今天';
+    if(day===dayAt(-1))return '昨天';
+    return (day.slice(0,4)===dayAt(0).slice(0,4)?day.slice(5):day).replaceAll('-','/');
+}
+function growthTile(m,until,home){
+    const last=measurements(m,until).at(-1);
+    const stamp=last?shortDay(dateKey(last.at)):'还未记录';
+    return `<button data-measure="${m.key}" aria-label="${m.name}详情，${last?last.value+' '+m.unit:''} ${stamp}">
+        <span>${home?icon(m.key):''}${m.name}${home?'<i>›</i>':''}</span>
+        <strong>${last?.value??'—'} <small>${m.unit}</small></strong>
+        <small>${stamp}</small></button>`;
+}
+function growthCurve(m,series){
+    if(!series.length)return '<p class="hint">还没有测量记录，记下第一次测量吧。</p>';
+    const values=series.map(r=>r.value),low=Math.min(...values),high=Math.max(...values);
+    const first=series[0],last=series.at(-1);
+    const start=dateNumber(dateKey(first.at)),days=dateNumber(dateKey(last.at))-start;
+    const points=series.map(r=>[
+        days?8+300*(dateNumber(dateKey(r.at))-start)/days:158,
+        high===low?50:84-(r.value-low)/(high-low)*69
+    ]);
+    const caption=r=>shortDay(dateKey(r.at))+' · '+r.value+' '+m.unit;
+    return `<svg viewBox="0 0 316 98" role="img" aria-label="${m.name}实测曲线，单位${m.unit}">
+        <path d="M8 15H308M8 50H308M8 84H308" fill="none" stroke="#e6e9df" stroke-dasharray="4 4"/>
+        <polyline points="${points.join(' ')}" fill="none" stroke="#528264" stroke-width="2.5"/>
+        ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" fill="#fffefa" stroke="#528264" stroke-width="2"><title>${caption(series[i])}</title></circle>`).join('')}</svg>
+        <div><span>${caption(first)}</span><span>${series.length>1?caption(last):''}</span></div>`;
+}
+function plot(index){
+    $('metrics').innerHTML=metrics.map(m=>growthTile(m,dayAt(0),false)).join('');
+    [...$('metrics').children].forEach((b,i)=>{
+        b.setAttribute('aria-pressed',i===index);
+        b.onclick=()=>plot(i);
+    });
+    const m=metrics[index];
+    $('curve').innerHTML=growthCurve(m,measurements(m));
+    $('growthDetail').textContent=m.name+'详情 ›';
+    $('growthDetail').onclick=()=>showMeasurement(m,dayAt(0));
+}
+function showMeasurement(m,day){
+    const series=measurements(m);
+    const existing=series.find(r=>dateKey(r.at)===day);
+    const last=series.at(-1);
+    sheet(m.name+'详情',`<div class="measurement">
+        <div class="panel"><div class="last-size">最近测量 <b>${last?last.value+' '+m.unit:'—'}</b></div>
+        <div class="growth-curve">${growthCurve(m,series)}</div></div>
+        <form id="measureForm">
+            <label>测量日期<input type="date" id="measureDay" required max="${dayAt(0)}" value="${day}"></label>
+            <label>${m.name}<input id="measureValue" type="number" inputmode="decimal" required step="0.01" min="0.01" placeholder="填写实测值" value="${existing?.value??''}">${m.unit}</label>
+            <button class="save">${existing?'保存修改':'记录'+m.name}</button>
+            ${existing?'<button type="button" id="removeMeasure">删除当天测量</button>':''}
+        </form>
+        <h3>历史记录 <small>${series.length} 次</small></h3>
+        ${series.reverse().map(r=>`<button class="measure-history" data-date="${dateKey(r.at)}">${dateKey(r.at)}<b>${r.value} ${m.unit}</b> ›</button>`).join('')}
+        </div>`);
+    const date=$('measureDay');
+    date.onchange=()=>{if(date.value&&date.validity.valid)showMeasurement(m,date.value);};
+    document.querySelectorAll('.measure-history').forEach(btn=>btn.onclick=()=>showMeasurement(m,btn.dataset.date));
+    function finish(message){
+        closeSheet();persist();plot(metrics.indexOf(m));
+        if($('recordsView').classList.contains('active')&&selectedDate!==day)selectDate(day);
+        showToast(message);
+    }
+    $('measureForm').onsubmit=e=>{
+        e.preventDefault();
+        if(date.value!==day)return showMeasurement(m,date.value);
+        const value=$('measureValue').valueAsNumber;
+        const entry=existing||{id:crypto.randomUUID(),type:'measurement',metric:m.key,
+            at:new Date(day+'T'+hm(now())).toISOString()};
+        entry.value=value;
+        entry.detail=m.name+' '+value+' '+m.unit;
+        if(!existing)records.push(entry);
+        finish('已更新'+m.name);
+    };
+    if(existing)$('removeMeasure').onclick=()=>{
+        if(!confirm('删除 '+day+' 的'+m.name+'记录？'))return;
+        records=records.filter(r=>r!==existing);finish('已删除本次测量');
+    };
+}
+$('homeGrowth').onclick=e=>{
+    const key=e.target.closest('[data-measure]')?.dataset.measure;
+    if(key)showMeasurement(metrics.find(m=>m.key===key),selectedDate);
+};
+window.editMeasurement=r=>showMeasurement(metrics.find(m=>m.key===r.metric),dateKey(r.at));
 $('milestonesView').insertAdjacentHTML('afterbegin',`
     <div class="heading"><h2>成长</h2><button id="addDay">${icon('plus')}添加大日子</button></div>
     <button id="returnGrowth">${icon('back')}成长</button>
     <div id="appointments"><h3>大日子</h3><button id="allDays">全部事项 ›</button></div>`);
 $('milestonesView').insertAdjacentHTML('beforeend',`
-    <section id="development"><h3>生长发育 <small>最近测量 · ${dayAt(-1).slice(5).replace('-','/')}</small></h3>
-    <div class="panel"><div id="metrics">${metrics.map(([name,unit,v])=>`<button>${name}<strong>${v.at(-1)}<small> ${unit}</small></strong></button>`).join('')}</div>
-    <div id="curve"></div></div>
+    <section id="development"><h3>生长发育 <button id="growthDetail"></button></h3>
+    <div class="panel"><div id="metrics"></div><div id="curve" class="growth-curve"></div></div>
     <h3>成长瞬间</h3><div class="panel moments">${picture('baby')}<div><b>第一次对妈妈笑</b><small>${dayAt(-4)} · 午睡醒来，笑得眼睛都弯了。</small></div></div></section>`);
-function plot(index){
-    const [name,unit,values]=metrics[index];
-    [...$('metrics').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
-    const points=values.map((v,i)=>[8+60*i,84-(v-values[0])/(values.at(-1)-values[0])*69]);
-    $('curve').innerHTML=`<svg viewBox="0 0 316 98" role="img" aria-label="${name}变化，单位${unit}">
-        <path d="M8 15H308M8 50H308M8 84H308" fill="none" stroke="#e6e9df" stroke-dasharray="4 4"/>
-        <polyline points="${points.join(' ')}" fill="none" stroke="#528264" stroke-width="2.5"/>
-        ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="4" fill="#fffefa" stroke="#528264" stroke-width="2"><title>${values[i]} ${unit}</title></circle>`).join('')}</svg>
-        <div><span>出生 · ${values[0]} ${unit}</span><span>第 40 天 · ${values.at(-1)} ${unit}</span></div>`;
-}
-[...$('metrics').children].forEach((b,i)=>b.onclick=()=>plot(i));
 plot(1);
 function fullList(on){
     $('milestonesView').classList.toggle('full',on);
@@ -724,7 +817,7 @@ function asGuest(m){
     const care=m.role==='care'&&shared('daily');
     let body='';
     if(shared('daily')){
-        const latest=records.filter(r=>r.type!=='routine'&&Date.parse(r.at)<=Date.now()).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,3);
+        const latest=records.filter(r=>r.type!=='routine'&&r.type!=='measurement'&&Date.parse(r.at)<=Date.now()).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,3);
         const daily=latest.map(r=>{
             const key=Object.keys(label).find(k=>matches(k,r));
             return `<div class="kin-event">${picture(key||'pee')}${label[key]||'尿布'}<small>${dateKey(r.at)===dayAt(0)?'今天':dateKey(r.at)} ${hm(r.at)}</small></div>`;
@@ -737,7 +830,7 @@ function asGuest(m){
         const next=one('#milestoneList .ms-next');
         body+=`<h3>下一件大日子</h3><div class="kin-group kin-field">${next?escapeHtml(next.querySelector('strong').textContent)+'<small>'+escapeHtml(next.querySelector('time').textContent)+'</small>':'暂无已预约的日程'}</div>`;
     }
-    if(shared('growth'))body+=`<h3>生长数据</h3><div class="kin-group kin-metrics">${metrics.map(([name,unit,v])=>`<div><small>${name}</small><b>${v.at(-1)} ${unit}</b></div>`).join('')}</div>`;
+    if(shared('growth'))body+=`<h3>生长数据</h3><div class="kin-group kin-metrics">${metrics.map(m=>`<div><small>${m.name}</small><b>${measurements(m).at(-1)?.value??'—'} ${m.unit}</b></div>`).join('')}</div>`;
     if(shared('moments'))body+=`<h3>成长瞬间</h3><div class="kin-group kin-moment">${one('.moments').innerHTML}</div>`;
     kinScreen('亲友视角',familyList,`<div class="kin-view">${portrait(m)}<div><b>${escapeHtml(m.name)}眼中的${baby()}</b>
         <small>${memberLabel(m)} · ${m.scopes.length} 项可见</small></div></div>
@@ -761,6 +854,7 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
 }
 switchView(false);
 showPage('records');
+if(location.hash==='#growth')showMeasurement(metrics[1],selectedDate);
 if(location.hash==='#trends')showTrends();
 if(location.hash==='#custom')manageRoutines();
 if(location.hash==='#family'){

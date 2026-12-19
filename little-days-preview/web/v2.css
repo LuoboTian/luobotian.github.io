@@ -260,3 +260,31 @@ button{cursor:pointer}
 .trend-empty{padding:50px 12px;text-align:center;color:var(--muted);overflow-wrap:anywhere}
 
 .trend-labels.wide span{flex:none}
+
+/* Three independent growth shortcuts, aligned to the daily record list. */
+#homeGrowth:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+#homeGrowth button{border:0;border-radius:17px;background:var(--white);color:var(--ink);font:inherit;padding:12px 3px;display:grid;justify-items:center;align-content:center;gap:5px}
+#homeGrowth button:active{background:var(--green-light)}
+#homeGrowth span{display:flex;gap:4px;align-items:center;color:var(--green);font-size:.86rem;font-weight:550}
+#homeGrowth i{font:17px/1 sans-serif}
+#homeGrowth svg{width:17px;height:17px}
+#homeGrowth strong,#metrics strong{font-variant-numeric:tabular-nums;font-size:1.17rem;overflow-wrap:anywhere}
+#homeGrowth small,#metrics small{font-size:.75rem;color:#626b61;font-weight:400}
+#milestonesView #growthDetail{font-size:.9rem;min-height:44px;color:var(--green);margin-block:-8px}
+.measurement .panel{padding:13px 15px}
+.last-size,.measurement label,.measure-history,.growth-curve div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.last-size,.measurement h3 small{font-size:.84rem;font-weight:400;color:#626b61}
+.last-size b{font-size:1.25rem;color:var(--green)}
+.growth-curve svg{display:block;width:100%;height:auto;margin:10px 0 2px}
+.growth-curve div{font-size:.75rem;color:#626b61;overflow-wrap:anywhere}
+#measureForm{margin-top:12px}
+.measurement label{background:var(--white);min-height:52px;padding:4px 14px;font-size:.94rem}
+.measurement label:first-child{border-radius:15px 15px 0 0}
+.measurement label+label{border-top:1px solid var(--line);border-radius:0 0 15px 15px;margin-bottom:8px}
+.measurement input{font:inherit;font-size:1rem;min-width:0;max-width:65%;min-height:44px;text-align:right;border:none;background:none;margin-left:auto;color:var(--green)}
+.measurement h3{font-size:1rem;margin-bottom:2px}
+.measure-history,#removeMeasure{background:none;border:0;width:100%;min-height:45px;font:inherit;font-size:.9rem;color:var(--ink);padding:0 4px}
+.measure-history+.measure-history{border-top:1px solid var(--line)}
+.measure-history b{margin-left:auto;color:var(--green)}
+#removeMeasure{color:#984b39}
+@media(max-width:359px){#homeGrowth strong{font-size:1.05rem}#homeGrowth:not([hidden]){gap:5px}}
