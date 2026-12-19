@@ -96,7 +96,8 @@ one('.timer-tools').insertAdjacentHTML('afterend',`
         <div class="blockTitle">常用记录<button id="mode"></button><button id="settingsItems">${icon('edit')}管理</button></div>
         <div id="tiles"></div>
         <section id="careGroup"><button id="careToggle"></button><div id="dailyItems"></div></section>
-        <div class="blockTitle" id="sizesTitle">生长测量</div>
+        <section id="activityGroup"><div class="blockTitle">日常活动<button id="toggleActivities"></button></div><div id="activities"></div></section>
+        <div class="blockTitle" id="sizesTitle">生长测量<button id="multiMeasure">${icon('plus')}一起测量</button></div>
         <div id="homeGrowth" role="group" aria-label="生长测量"></div>
         <div class="tools"><button id="more">${icon('plus')}更多记录</button><button id="organize">${icon('edit')}记录管理</button></div>
 
@@ -201,7 +202,7 @@ $('mode').onclick=chooseFeed;
 function applyCard(k){
     if(k==='bottle')return quickBottle();
     const item=routines.get(k);
-    if(item?.daily&&selectedDate===dayAt(0)&&!routineEntries(item).length)return checkDaily(item);
+    if(item?.daily&&(!item.method||item.method==='count')&&selectedDate===dayAt(0)&&!routineEntries(item).length)return checkDaily(item);
 
     if(routines.has(k))return logRoutine(routines.get(k));
     if(selectedDate!==dayAt(0)){
@@ -285,31 +286,106 @@ function routineRow(item){
     const day=selectedDate===dayAt(0)?'今天':'当天';
     const caption=item.daily?(done?day+' '+hm(entries[0].at)+' 已完成':day+'还未完成'+(item.time?' · 计划 '+item.time:'')):
         entries.length?'已记 '+entries.length+' 次 · '+hm(entries[0].at):schedule(item);
-    return recordRow(item.id,caption,'',done?'修改':selectedDate===dayAt(0)?item.daily?'完成':'记一次':'补记');
+    const latest=entries[0];
+    const extra=latest?.value!=null?latest.value+' '+escapeHtml(latest.unit):latest?.minutes?span(latest.minutes):'';
+    return recordRow(item.id,caption,extra,done?'修改':selectedDate===dayAt(0)?item.daily?'完成':'记一次':'补记');
+}
+const activities=[
+    ['bath','洗澡',2,'count'],['swim','游泳',8,'timer'],['cut','理发',23,'count']
+];
+Object.assign(art,{
+    bath:'<g stroke="#548b95" stroke-width="2"><path d="M9 41v5m33-5v5M8 25V11q0-9 10-5v5" fill="none"/><path fill="#efffff" d="M14 12q4-8 9 0z"/><path fill="#a9dce1" d="M4 24h44l-4 13q-2 6-8 6H16q-7 0-9-7Z"/><rect x="2" y="22" width="48" height="5" rx="2" fill="#fff"/><g fill="#f0ffff"><circle cx="30" cy="16" r="5"/><circle cx="41" cy="9" r="3"/></g></g>'+face,
+    swim:'<g fill="none" stroke-linecap="round"><circle cx="26" cy="26" r="17" stroke="#b57251" stroke-width="14"/><circle cx="26" cy="26" r="17" stroke="#ffb287" stroke-width="11"/><path d="M22 9h8M22 43h8M9 22v8m34-8v8" stroke="#fffbef" stroke-width="11"/></g>',
+    cut:'<path d="M17 34 41 5 28 26M35 34 11 5 25 26" fill="#d1dfea" stroke="#57758d" stroke-width="2.2" stroke-linejoin="round"/><g fill="none" stroke="#e58c82" stroke-width="5"><circle cx="13" cy="38" r="8"/><circle cx="39" cy="38" r="8"/></g><circle cx="26" cy="24" r="3" fill="#d59453"/>'
+});
+function seedActivities(){
+    for(const [id,name,days,method] of activities){
+        if(!migrated&&![...routines.values()].some(r=>r.name===name||r.id===id)){
+            storeRoutine({id,name,symbol:id,frequency:'rare',daily:false,method});
+            cards.push(id);
+        }
+        const item=routines.get(id);
+        if(!item)continue;
+        for(const age of [days,days+12]){
+            records.push({id:id+age,type:'routine',routineId:id,detail:name,symbol:id,at:new Date(dayAt(-age)+'T15:30').toISOString(),
+                method,minutes:method==='timer'?20:undefined});
+        }
+    }
+    migrated=true;
+}
+function frequency(item){
+    return item?.frequency||(item?.daily?'daily':'any');
+}
+function relativeTime(r,until){
+    if(!r)return '暂无记录';
+    const days=dateNumber(until)-dateNumber(dateKey(r.at));
+    if(until!==dayAt(0))return shortDay(dateKey(r.at));
+    return days===0?'今天 '+hm(r.at):days===1?'昨天':days+'天前';
+}
+function activityRows(id){
+    return records.filter(r=>r.type==='routine'&&r.routineId===id&&dateKey(r.at)<=selectedDate).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+}
+function activityDetails(item){
+    const history=activityRows(item.id);
+    sheet(item.name+' · 历史记录',`<button id="addActivity" class="save">＋ 记录${label[item.id]}</button>
+        <p class="hint">截至 ${selectedDate} · 共 ${history.length} 次</p>
+        ${history.map((r,i)=>`<button class="measure-history" data-history="${i}">${dateKey(r.at)}　${hm(r.at)}<b>${escapeHtml(r.minutes?span(r.minutes):r.value!=null?r.value+' '+r.unit:'1 次')}</b> ›</button>`).join('')}
+        <button class="routine-link" id="configureActivity">编辑事项与分组 ›</button>`);
+    $('addActivity').onclick=()=>logRoutine(item);
+    $('configureActivity').onclick=()=>editRoutine(item,item.id);
+    document.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>logRoutine(item,history[b.dataset.history]));
+}
+let showAll=false;
+function drawActivities(){
+    const ids=cards.filter(k=>frequency(routines.get(k))==='rare');
+    $('activityGroup').hidden=!ids.length;
+    $('toggleActivities').hidden=ids.length<=3;
+    $('toggleActivities').textContent=showAll?'收起 ︿':'全部 '+ids.length+' ›';
+    $('activities').innerHTML=ids.slice(0,showAll?ids.length:3).map(k=>{
+        const t=theme(k),last=activityRows(k)[0];
+        return `<div class="activityTile" style="${t.css}">
+            <button data-activity="${k}" aria-label="${label[k]}历史">${picture(t.symbol)}<b>${label[k]} ›</b><small>${relativeTime(last,selectedDate)}</small></button>
+            <button data-k="${k}" aria-label="记录${label[k]}">${icon('plus')}</button>
+        </div>`;
+    }).join('');
+}
+$('toggleActivities').onclick=()=>{showAll=!showAll;drawActivities();};
+$('activities').onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    if(b.dataset.k)logRoutine(routines.get(b.dataset.k));
+    else activityDetails(routines.get(b.dataset.activity));
+};
+function radioGroup(name,choices,current){
+    return '<div class="routine-frequency">'+Object.entries(choices).map(([key,text])=>`<label><input type="radio" name="${name}" value="${key}" ${key===current?'checked':''}>${text}</label>`).join('')+'</div>';
 }
 const palette=['#287052','#625ca1','#93562f','#a2581d','#326a94','#a34563','#197375','#765186','#975042','#646b27','#4d6378','#66605a'];
 const colors=['松绿','藤紫','栗棕','琥珀','湖蓝','玫瑰','青竹','梅紫','陶红','橄榄','雾蓝','暖灰'];
-const symbols={feed:'奶瓶',sleep:'月亮',stool:'便便',tummy:'小鸭',pee:'水滴',bottle:'奶罐',drop:'滴剂',care:'护理',heart:'爱心',sun:'太阳',baby:'宝宝',mother:'妈妈'};
-const defaultColors={feed:0,sleep:1,stool:2,tummy:3,pee:4,bottle:4,ad:3,navel:6};
+const symbols={feed:'奶瓶',sleep:'月亮',stool:'便便',tummy:'小鸭',pee:'水滴',bottle:'奶罐',drop:'滴剂',care:'护理',heart:'爱心',sun:'太阳',baby:'宝宝',mother:'妈妈',bath:'洗澡',swim:'游泳',cut:'理发'};
+const defaultColors={feed:0,sleep:1,stool:2,tummy:3,pee:4,bottle:4,ad:3,navel:6,bath:6,swim:3,cut:4};
 const defaults=[...cards,'ad','navel'];
 const configKey='yuandian-preview-items-compare-v2';
+let migrated=false,pinnedMetrics=[];
 let styles={},filter='all',descending=true;
 cards=[...defaults];
 try{
     const saved=JSON.parse(window.localStorage.getItem(configKey));
     if(saved){
-        for(const k of routines.keys()){delete label[k];delete art[k];}
+        for(const k of routines.keys()){delete label[k];if(!symbols[k])delete art[k];}
         routines.clear();
         for(const item of saved.items)storeRoutine(item);
         cards=saved.cards.filter(k=>Object.hasOwn(label,k));
         styles=saved.styles;
+        migrated=!!saved.migrated;
+        pinnedMetrics=saved.pinnedMetrics||[];
         descending=saved.descending;
         $('homeGrowth').hidden=saved.hideGrowth;
     }
 }catch{}
+seedActivities();
 function saveSettings(){
     try{
-        window.localStorage.setItem(configKey,JSON.stringify({items:[...routines.values()],cards,styles,descending,hideGrowth:$('homeGrowth').hidden}));
+        window.localStorage.setItem(configKey,JSON.stringify({items:[...routines.values()],migrated,pinnedMetrics,cards,styles,descending,hideGrowth:$('homeGrowth').hidden}));
     }catch{showToast('浏览器无法保存设置，仅本次有效');}
 }
 function theme(k){
@@ -322,16 +398,23 @@ function theme(k){
 }
 function manageRoutines(){
     const hidden=Object.keys(label).filter(k=>!cards.includes(k));
+    const groups={any:'常用记录',daily:'每日护理',rare:'日常活动'};
+    const group=k=>cards.filter(id=>frequency(routines.get(id))===frequency(routines.get(k)));
     const row=(k,i)=>`<div class="configRow" style="${theme(k).css}">
         <button data-edit="${k}">${picture(theme(k).symbol)}<b>${label[k]}</b> ›</button>
-        ${i>=0?`<button data-move="-1" aria-label="上移${label[k]}" ${i?'':'disabled'}>↑</button><button data-move="1" aria-label="下移${label[k]}" ${i===cards.length-1?'disabled':''}>↓</button>`:''}
+        ${i>=0?`<button data-move="-1" aria-label="上移${label[k]}" ${i?'':'disabled'}>↑</button><button data-move="1" aria-label="下移${label[k]}" ${i===group(k).length-1?'disabled':''}>↓</button>`:''}
         <button data-show="${k}">${i>=0?'隐藏':'显示'}</button>
         ${i>=0?'<span class="grip" aria-hidden="true">☰</span>':''}</div>`;
     sheet('记录管理',`<button class="save" id="newRoutine">＋ 新建事项</button>
         <p class="hint">点事项修改图标和颜色，拖动把手调整组内顺序。每天一次的事项自动归入每日护理。</p>
-        <div id="visibleItems">${cards.map(row).join('')}</div>
+        <div id="visibleItems">${Object.entries(groups).map(([id,title])=>{
+            const ids=cards.filter(k=>frequency(routines.get(k))===id);
+            return ids.length?'<h3>'+title+'</h3><div>'+ids.map(row).join('')+'</div>':'';
+        }).join('')}</div>
         ${hidden.length?'<h3>已隐藏</h3>'+hidden.map(k=>row(k,-1)).join(''):''}
         <label class="routine-option">首页显示身高、体重、头围<input type="checkbox" id="growthVisible" ${$('homeGrowth').hidden?'':'checked'}></label>
+        <h3>在常用记录中显示</h3>
+        ${metrics.map(m=>`<label class="routine-option">${m.name}<input type="checkbox" data-pinmetric="${m.key}" ${pinnedMetrics.includes(m.key)?'checked':''}></label>`).join('')}
         <button class="routine-link" id="restoreItems">恢复默认样式与排序</button>
         <p class="hint">配置保存在此浏览器。隐藏事项不会删除记录。</p>`);
     function refresh(){
@@ -339,26 +422,36 @@ function manageRoutines(){
         saveSettings();renderHistory();manageRoutines();one('.sheet').scrollTop=scroll;
     }
     $('growthVisible').onchange=e=>{$('sizesTitle').hidden=$('homeGrowth').hidden=!e.target.checked;saveSettings();};
+    document.querySelectorAll('[data-pinmetric]').forEach(el=>el.onchange=()=>{
+        pinnedMetrics=[...document.querySelectorAll('[data-pinmetric]:checked')].map(x=>x.dataset.pinmetric);
+        saveSettings();renderHistory();
+    });
     $('newRoutine').onclick=()=>editRoutine();
     $('restoreItems').onclick=()=>{
         if(!confirm('恢复默认图标、颜色和排序？自建事项会保留。'))return;
-        styles={};cards=[...new Set([...defaults.filter(k=>label[k]),...routines.keys()])];
+        styles={};pinnedMetrics=[];cards=[...new Set([...defaults.filter(k=>label[k]),...routines.keys()])];
         refresh();
     };
-    document.querySelectorAll('.configRow').forEach((el,i)=>{
+    document.querySelectorAll('.configRow').forEach(el=>{
         const k=el.querySelector('[data-edit]').dataset.edit;
+        const siblings=group(k),i=siblings.indexOf(k);
         el.querySelector('[data-edit]').onclick=()=>editRoutine(routines.get(k),k);
         el.querySelector('[data-show]').onclick=()=>{
-            if(cards.includes(k))cards.splice(i,1);else cards.push(k);
+            if(cards.includes(k))cards.splice(cards.indexOf(k),1);else cards.push(k);
             refresh();
         };
-        const move=to=>{cards.splice(to,0,...cards.splice(i,1));refresh();};
+        const move=to=>{
+            siblings.splice(to,0,...siblings.splice(i,1));
+            let next=0;
+            cards=cards.map(id=>siblings.includes(id)?siblings[next++]:id);
+            refresh();
+        };
         el.querySelectorAll('[data-move]').forEach(btn=>btn.onclick=()=>move(i+Number(btn.dataset.move)));
         const grip=el.querySelector('.grip');
         if(!grip)return;
         grip.onpointerdown=e=>{
             grip.setPointerCapture(e.pointerId);
-            const rows=[...$('visibleItems').children];
+            const rows=[...el.parentElement.children];
             let target=i;
             const clear=()=>rows.forEach(r=>r.classList.remove('dropTarget'));
             grip.onpointermove=ev=>{
@@ -377,13 +470,18 @@ function manageRoutines(){
 }
 function editRoutine(item,k){
     const system=k&&!item;
+    if(item&&running(k))return showToast('请先结束计时再编辑事项');
     const initial=theme(k);
     sheet(k?'编辑事项':'新建事项',`<form id="routineForm">
         <div id="stylePreview"></div>
         ${system?'':`<div class="field"><label for="routineName">事项名称</label><input id="routineName" required maxlength="18" placeholder="例如，洗澡、晒太阳"></div>`}
         <b>图标</b><div class="itemGrid">${Object.entries(symbols).map(([key,title])=>`<label><input type="radio" name="symbol" value="${key}" aria-label="${title}" ${(initial.symbol||'heart')===key?'checked':''}>${picture(key)}</label>`).join('')}</div>
         <b>颜色</b><div class="itemGrid">${palette.map((c,i)=>`<label><input type="radio" name="tone" value="${i}" aria-label="${colors[i]}" ${initial.color===c?'checked':''}><i style="background:${c}"></i></label>`).join('')}</div>
-        ${system?'':`<div class="routine-frequency"><label><input name="repeat" type="radio" value="daily" ${item?.daily!==false?'checked':''}>每天一次</label><label><input name="repeat" type="radio" value="any" ${item?.daily===false?'checked':''}>按需记录</label></div>
+        ${system?'':`<b>记录频率</b>
+        ${radioGroup('repeat',{any:'高频记录',daily:'每天一次',rare:'偶尔记录'},item?frequency(item):'daily')}
+        <b>记录方式</b>
+        ${radioGroup('kind',{count:'记次数',timer:'计时',value:'记数值'},item?.method||'count')}
+        <div class="field" id="unitField"><label for="unitName">单位</label><input maxlength="8" id="unitName" placeholder="例如 ml、次、页" value="${escapeHtml(item?.unit||'')}"></div>
         <div id="routineSchedule"><label class="routine-option">计划时间（可选）<input type="time" id="routineTime" value="${item?.time||''}"></label>
         <p class="hint">计划时间仅作展示，不发送通知。</p></div>`}
         <label class="routine-option">在首页显示<input id="routinePin" type="checkbox" ${!k||cards.includes(k)?'checked':''}></label>
@@ -395,7 +493,11 @@ function editRoutine(item,k){
     if(name)name.value=item?.name||'';
     form.oninput=()=>{
         name?.setCustomValidity('');
-        if(!system)$('routineSchedule').hidden=form.elements.repeat.value==='any';
+        if(!system){
+            $('routineSchedule').hidden=form.elements.repeat.value!=='daily';
+            $('unitField').hidden=form.elements.kind.value!=='value';
+            $('unitName').required=!$('unitField').hidden;
+        }
         const c='var(--item'+form.elements.tone.value+','+palette[form.elements.tone.value]+')';
         $('stylePreview').style.cssText='color:'+c+';background:color-mix(in srgb,'+c+' 11%,var(--paper))';
         $('stylePreview').innerHTML=picture(form.elements.symbol.value)+(system?label[k]:escapeHtml(name.value.trim()||'新事项'));
@@ -408,34 +510,50 @@ function editRoutine(item,k){
             name.setCustomValidity(value?'已有同名事项':'请填写事项名称');name.reportValidity();return;
         }
         const id=k||crypto.randomUUID(),symbol=form.elements.symbol.value;
-        styles[id]={symbol,color:Number(form.elements.tone.value),gap:$('showGap').checked};
+
         if(!system){
             const daily=form.elements.repeat.value==='daily';
-            storeRoutine({id,name:value,symbol:item?.symbol||symbol,daily,time:daily?$('routineTime').value:''});
+            const method=form.elements.kind.value,unit=$('unitName').value.trim();
+            if(method==='value'&&!unit)return showToast('请填写数值单位');
+            storeRoutine({id,name:value,symbol:item?.symbol||symbol,daily,frequency:form.elements.repeat.value,method,unit,time:daily?$('routineTime').value:''});
         }
+        styles[id]={symbol,color:Number(form.elements.tone.value),gap:$('showGap').checked};
         if($('routinePin').checked){if(!cards.includes(id))cards.push(id);}
         else cards=cards.filter(x=>x!==id);
         if(!system&&routines.get(id)?.daily)collapsed=false;
+        if(frequency(routines.get(id))==='rare')showAll=true;
         closeSheet();renderHistory();saveSettings();
         if(!timeline&&$('recordsView').classList.contains('active'))one(`[data-k="${id}"]`)?.scrollIntoView({block:'nearest'});
     };
     if(item)$('retireRoutine').onclick=()=>{
         if(!confirm('停用「'+item.name+'」？将从首页移除，保留历史记录。'))return;
-        cards=cards.filter(x=>x!==k);routines.delete(k);delete label[k];delete art[k];
+        cards=cards.filter(x=>x!==k);routines.delete(k);delete label[k];if(!symbols[k])delete art[k];
         if(filter===k)filter='all';
         saveSettings();renderHistory();manageRoutines();
     };
 }
 function logRoutine(item,existing){
-    const previous=existing||(item.daily?routineEntries(item)[0]:null);
-    const start=previous?.at||entryDate();
-    sheet(previous?'修改记录':'记录完成',`<form id="routineLog">
+    const previous=existing||(!running(item.id)&&item.daily?routineEntries(item)[0]:null);
+    const method=previous?(previous.method||'count'):(item.method||'count');
+    const unit=previous?.unit||item.unit;
+    const timerKey='little-days-active-'+item.id;
+    const started=!previous&&running(item.id);
+    const start=previous?.at||started||entryDate();
+    const mins=started?Math.max(1,Math.round((Date.now()-Date.parse(started))/60000)):previous?.minutes;
+    const canStart=method==='timer'&&!previous&&!started&&selectedDate===dayAt(0);
+    sheet(previous?'修改记录':started?'结束计时':method==='timer'?'记录时长':'添加记录',`<form id="routineLog">
         <div class="routine-summary">${picture(theme(item.id).symbol||item.symbol)}<b>${escapeHtml(previous?.detail||item.name)}</b></div>
         ${previous&&item.daily?'<p class="hint">这一天已记录过，保存只会修改原记录。</p>':''}
-        ${timeField(start,'actualAt','实际完成时间')}
+        ${timeField(start,'actualAt',method==='timer'?'开始时间':'实际完成时间')}
+        ${method==='timer'?`<div class="field"><label for="routineMinutes">时长（分钟）</label><input id="routineMinutes" required min="1" type="number" inputmode="numeric" value="${mins??''}" placeholder="手动填写时长"></div>
+        ${canStart?'<button class="routine-link" type="button" id="startRoutine">'+icon('play')+'现在开始计时</button>':''}`:''}
+        ${method==='value'?`<div class="field"><label for="routineValue">数值（${escapeHtml(unit)}）</label><input required type="number" inputmode="decimal" step="any" id="routineValue" value="${previous?.value??''}"></div>`:''}
         <button class="save">${previous?'保存修改':'确认记录'}</button>
         ${previous?'<button type="button" id="deleteRoutineLog">删除这条记录</button>':''}
     </form>`);
+    if(canStart)$('startRoutine').onclick=()=>{
+        localStorage.setItem(timerKey,now().toISOString());closeSheet();renderHistory();
+    };
     const time=$('actualAt');
     time.required=true;time.max=localMinute(now());
     time.oninput=()=>time.setCustomValidity('');
@@ -445,8 +563,12 @@ function logRoutine(item,existing){
         if(item.daily&&routineEntries(item,dateKey(at)).some(r=>r!==previous)){
             time.setCustomValidity('所选日期已有记录，请在时间轴修改');time.reportValidity();return;
         }
-        if(previous)previous.at=at;
-        else records.push({id:crypto.randomUUID(),type:'routine',routineId:item.id,detail:item.name,symbol:theme(item.id).symbol,daily:item.daily,at});
+        const record=previous||{id:crypto.randomUUID(),type:'routine',routineId:item.id,detail:item.name,symbol:theme(item.id).symbol,daily:item.daily};
+        record.at=at;record.method=method;
+        if(method==='timer')record.minutes=$('routineMinutes').valueAsNumber;
+        if(method==='value')Object.assign(record,{value:$('routineValue').valueAsNumber,unit});
+        if(!previous)records.push(record);
+        if(started)localStorage.removeItem(timerKey);
         closeSheet();persist();selectDate(dateKey(at));showToast(previous?'已修改记录':'已记录完成');
     };
     if(previous)$('deleteRoutineLog').onclick=()=>{
@@ -661,7 +783,7 @@ function renderAxis(rows){
         if(sleep&&(!countedDuration(prev)||prev.needsEnd))continue;
         const minutes=Math.floor((Date.parse(r.at)-Date.parse(prev.at)-(sleep?countedDuration(prev):0))/60000);
         if(sleep&&minutes>=1440)continue;
-        if(minutes>=0)gaps.set(r,(sleep?'距上次醒来 ':k==='feed'?'距上次喂奶 ':'距上次 ')+(minutes?span(minutes):'不足1分钟'));
+        if(minutes>=0)gaps.set(r,(sleep?'距上次醒来 ':k==='feed'?'距上次喂奶 ':'距上次 ')+(minutes>=1440?Math.floor(minutes/1440)+'天'+(minutes%1440>=60?Math.floor(minutes%1440/60)+'小时':''):minutes?span(minutes):'不足1分钟'));
     }
     for(const row of descending?[...shown].reverse():shown){
         const {record:r,duration:ms}=row,k=axisKey(r),t=theme(k);
@@ -671,7 +793,7 @@ function renderAxis(rows){
         const endText=(dateKey(end)===selectedDate?'':'次日 ')+hm(end);
         const minutes=Math.round(ms/60000);
         const slots=row.lastMinute-Math.floor(Date.parse(r.at)/60000)+1;
-        const detail=[r.side,r.amount?Number((r.amount*slots).toFixed(6))+' ml':'',r.needsEnd?'待补结束':minutes?span(minutes):''].filter(Boolean).join(' · ');
+        const detail=[r.type==='routine'&&r.value!=null?r.value+' '+r.unit:'',r.side,r.amount?Number((r.amount*slots).toFixed(6))+' ml':'',r.needsEnd?'待补结束':minutes?span(minutes):''].filter(Boolean).join(' · ');
         const sub=[k==='sleep'&&ms&&!rangeMode.checked?endText+' 醒来':'',gaps.get(r)].filter(Boolean).join(' · ');
         const btn=document.createElement('button');
         btn.className='axisRow';btn.style.cssText=t.css;
@@ -696,11 +818,12 @@ function updateTimes(){
 }
 window.updatePreviewCards=rows=>{
     const today=selectedDate===dayAt(0);
-    const live=timed.filter(k=>running(k)&&(timeline||!today||!cards.includes(k)));
+    const live=[...timed,...routines.keys()].filter(k=>running(k)&&(routines.has(k)||timeline||!today||!cards.includes(k)));
     $('live').innerHTML=live.map(k=>`<button style="${theme(k).css}" data-k="${k}">结束${label[k]} <span data-timer="${running(k)}"></span></button>`).join('');
     drawCare();
+    drawActivities();
     $('sizesTitle').hidden=$('homeGrowth').hidden;
-    $('tiles').innerHTML=cards.filter(k=>!routines.get(k)?.daily).map(k=>{
+    $('tiles').innerHTML=cards.filter(k=>frequency(routines.get(k))==='any').map(k=>{
         if(routines.has(k))return routineRow(routines.get(k));
         const relevant=r=>matches(k,r)&&(k!=='feed'||r.method!=='奶瓶');
         const list=rows.filter(x=>relevant(x.record));
@@ -718,6 +841,10 @@ window.updatePreviewCards=rows=>{
         const action=!today?'补记':timer?(k==='sleep'?'醒来':'结束'):timed.includes(k)?'开始':k==='bottle'?'记录':'记一次';
         return recordRow(k,caption,detail,action,timer);
     }).join('');
+    for(const m of metrics.filter(x=>pinnedMetrics.includes(x.key))){
+        const last=measurements(m,selectedDate).at(-1);
+        $('tiles').insertAdjacentHTML('beforeend',`<div class="record-row"><button class="record-info" data-measure="${m.key}">${icon(m.key)}<span><b>${m.name} ›</b><br><small>${last?last.value+' '+m.unit+' · ':''}${relativeTime(last,selectedDate)}</small></span></button><button class="record-action" data-measure="${m.key}">＋ 记录</button></div>`);
+    }
     $('homeGrowth').innerHTML=metrics.map(m=>growthTile(m,selectedDate)).join('');
     if(timeline)renderAxis(rows);
     updateTimes();
@@ -725,6 +852,8 @@ window.updatePreviewCards=rows=>{
 };
 for(const container of [$('tiles'),$('dailyItems'),$('live')]){
     container.onclick=e=>{
+        const metric=e.target.closest('[data-measure]')?.dataset.measure;
+        if(metric)return showMeasurement(metrics.find(m=>m.key===metric),selectedDate);
         const stats=e.target.closest('[data-stats]')?.dataset.stats;
         if(stats){
             trend.metric=stats==='feed'?'nursing':stats==='sleep'||stats==='tummy'?stats+'Duration':stats;
@@ -755,7 +884,7 @@ const metrics=[
 ];
 for(const m of metrics){
     paths[m.key]=m.path;
-    [-40,-33,-26,-17,-9,-1].forEach((offset,i)=>records.push({
+    [-40,-33,-26,-17,-9,m.key==='weight'?-1:-7].forEach((offset,i)=>records.push({
         id:m.key+'-'+i,type:'measurement',metric:m.key,at:new Date(dayAt(offset)+'T09:00').toISOString(),
         value:m.sample[i],detail:m.name+' '+m.sample[i]+' '+m.unit
     }));
@@ -769,13 +898,41 @@ function shortDay(day){
     if(day===dayAt(-1))return '昨天';
     return (day.slice(0,4)===dayAt(0).slice(0,4)?day.slice(5):day).replaceAll('-','/');
 }
+function saveReading(m,day,value){
+    const previous=measurements(m,day).find(r=>dateKey(r.at)===day);
+    const entry=previous||{id:crypto.randomUUID(),type:'measurement',metric:m.key,at:new Date(day+'T'+hm(now())).toISOString()};
+    entry.value=value;
+    entry.detail=m.name+' '+value+' '+m.unit;
+    if(!previous)records.push(entry);
+}
+function multiMeasure(day){
+    sheet('一起测量',`<form class="measurement" id="multiForm">
+        <label>测量日期<input type="date" id="multiDate" required max="${dayAt(0)}" value="${day}"></label>
+        ${metrics.map(m=>{
+            const current=measurements(m,day).find(r=>dateKey(r.at)===day);
+            return `<label>${m.name}<input id="batch-${m.key}" type="number" inputmode="decimal" step="0.01" min="0.01" value="${current?.value??''}" placeholder="选填">${m.unit}</label>`;
+        }).join('')}
+        <p class="hint">可只填本次测量的项目。同一天已有数据会回填，留空保留原记录。</p>
+        <button class="save">保存测量</button></form>`);
+    $('multiDate').onchange=e=>{if(e.target.value&&e.target.validity.valid)multiMeasure(e.target.value);};
+    $('multiForm').onsubmit=e=>{
+        e.preventDefault();
+        if(day!==$('multiDate').value)return multiMeasure($('multiDate').value);
+        const filled=metrics.filter(m=>$('batch-'+m.key).value);
+        if(!filled.length)return showToast('请至少填写一项');
+        for(const m of filled)saveReading(m,day,$('batch-'+m.key).valueAsNumber);
+        closeSheet();persist();selectDate(day);showToast('已保存 '+filled.length+' 项测量');
+    };
+}
+$('multiMeasure').onclick=()=>multiMeasure(selectedDate);
 function growthTile(m,until){
-    const last=measurements(m,until).at(-1);
-    const stamp=last?shortDay(dateKey(last.at)):'还未记录';
-    return `<button data-measure="${m.key}" aria-label="${m.name}详情，${last?last.value+' '+m.unit:''} ${stamp}">
+    const series=measurements(m,until),last=series.at(-1),prev=series.at(-2);
+    const diff=prev?Number((last.value-prev.value).toFixed(2)):null;
+    const delta=diff===null?'':diff===0?'与上次相同':(diff>0?'↑ ':'↓ ')+Math.abs(diff)+' '+m.unit;
+    return `<button data-measure="${m.key}">
         <span>${icon(m.key)}${m.name}<i>›</i></span>
         <strong>${last?.value??'—'} <small>${m.unit}</small></strong>
-        <small>${stamp}</small></button>`;
+        <small>${delta}</small><small>${relativeTime(last,until)}</small></button>`;
 }
 // Day zero is the date of birth, regardless of the inclusive age label in the header.
 function growthCurve(m,series,focusDay){
@@ -867,11 +1024,7 @@ function showMeasurement(m,day){
         e.preventDefault();
         if(date.value!==day)return showMeasurement(m,date.value);
         const value=$('measureValue').valueAsNumber;
-        const entry=existing||{id:crypto.randomUUID(),type:'measurement',metric:m.key,
-            at:new Date(day+'T'+hm(now())).toISOString()};
-        entry.value=value;
-        entry.detail=m.name+' '+value+' '+m.unit;
-        if(!existing)records.push(entry);
+        saveReading(m,day,value);
         finish('已更新'+m.name);
     };
     if(existing)$('removeMeasure').onclick=()=>{
