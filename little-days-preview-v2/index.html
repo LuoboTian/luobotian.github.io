@@ -256,11 +256,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=20"><link rel="stylesheet" href="./web/compare.css?compare=20"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=21"><link rel="stylesheet" href="./web/compare.css?compare=21"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<span class="version">1.1.0</span></div>
+<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.1</button></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -397,7 +397,7 @@ function previewStorage() {
         removeItem: key => values.delete(key)
     };
 }
-const localStorage = previewStorage();
+let localStorage = previewStorage();
 </script>
 <script>
 const KEY='xiaorizi-mvp-records-v1',PROFILE_KEY='xiaorizi-mvp-profile-v1',PREFS_KEY='xiaorizi-mvp-preferences-v1';
@@ -455,6 +455,7 @@ function storeAvatar(photo) {
         if (photo) localStorage.setItem(avatarKey, photo);
         else localStorage.removeItem(avatarKey);
         renderAvatar(photo);
+        window.refreshChildren?.();
         return true;
     } catch { showToast('头像保存失败，请检查本机存储空间'); }
 }
@@ -592,6 +593,7 @@ function toggleAge(){
 function updateBabyIdentity(){
     const name=(profile.name||'宝宝').trim()||'宝宝';
     document.getElementById('babyTitle').textContent=name+'的成长日记';
+    window.refreshChildren?.();
     document.title=name+'的成长日记 · 沅点';
     renderBabyAge();
 }
@@ -1292,9 +1294,9 @@ function writeDiaryValues(values, failureMessage){
 }
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function showToast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2200)}
+function showToast(s){if(window.twinName && /记录|已开始|已保存|已完成|已更新|喂养已结束/.test(s))s=window.twinName+' · '+s;let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2200)}
 load();</script>
-<script src="./web/milestones.js"></script>
+<script src="./web/milestones.js?compare=21"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/v2.js?compare=20"></script>
+<script src="./web/v2.js?compare=21"></script>
 </body></html>

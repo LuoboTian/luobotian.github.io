@@ -36,7 +36,11 @@ profile = {name:'小沅', birthDate:dayAt(-40), gender:'女'};
 updateBabyIdentity();
 renderAvatar('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(picture('baby').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')));
 $('previewVersion').textContent=one('.version').textContent;
-one('.version').prepend('演示 · ');
+let currentChild=0,twins=false;
+const children=[];
+const childKey=key=>currentChild?'twin-'+key:key;
+const preferenceKey=key=>storage+(['layout','lastMl','lastExpressedMl'].includes(key)?childKey(key):key);
+$('sceneMenu').textContent='演示 ⌄';
 const samples = [
     ['feed',136,14],['sleep',118,70],['stool',192],['tummy',38,5],['pee',23],
     ['feed',319,18],['sleep',285,82],['tummy',364,7],['stool',425],['feed',487,13],
@@ -74,7 +78,7 @@ for(let day=2;day<=29;day++){
 }
 function sheet(title,html){
     $('toast').classList.remove('show');
-    $('formTitle').textContent=title;
+    $('formTitle').textContent=twins&&['首页管理','首页布局','喂养方式','新增记录'].includes(title)?profile.name+' · '+title:title;
     $('formBody').innerHTML=html;
     $('backdrop').classList.add('show');
     one('.sheet').scrollTop=0;
@@ -116,10 +120,10 @@ function switchView(value){
 
 const storage='yuandian-compare-';
 function remember(key,value){
-    try{window.localStorage.setItem(storage+key,value);}catch{showToast('仅本次生效');}
+    try{window.localStorage.setItem(preferenceKey(key),value);}catch{showToast('仅本次生效');}
 }
 function recall(key){
-    try{return window.localStorage.getItem(storage+key);}catch{return null;}
+    try{return window.localStorage.getItem(preferenceKey(key));}catch{return null;}
 }
 applyTextSize(recall('textSize'));
 $('textSize').onchange=e=>{
@@ -246,6 +250,7 @@ function entryCard(k,previous,title=label[k]){
         $('formTitle').replaceChildren(badge,name);
     }
     heading();
+    if(twins)entryOwner(k,previous);
     group.addEventListener('methodchange',heading);
     group.addEventListener('click',e=>{if(e.target.matches('[data-group=detail]'))heading();});
     if(!$('multiForm')){
@@ -505,7 +510,7 @@ function applyCard(k){
         else {
             const start=activeFeed();
             const end=now().toISOString();
-            sheet('结束母乳亲喂',`<p>本次亲喂 ${formatDuration(Date.parse(end)-Date.parse(start))}</p>
+            sheet((twins?profile.name+' · ':'')+'结束母乳亲喂',`<p>本次亲喂 ${formatDuration(Date.parse(end)-Date.parse(start))}</p>
                 <div class="choices"><button>左侧</button><button>右侧</button><button>未标记</button></div>`);
             one('.choices').onclick=e=>{
                 if(!e.target.matches('button'))return;
@@ -759,6 +764,7 @@ art.expressed=art.feed;
 art.feed='<path fill="#8fc4a4" stroke="#4c896b" stroke-width="1.6" d="M6 46Q3 22 20 20Q44 23 39 46Z"/><circle cx="19" cy="14" r="11" fill="#ffe0bc" stroke="#92634b" stroke-width="1.6"/><path d="M6 20Q2 0 19 2Q31 2 31 13Q19 12 15 7Q17 22 6 20" fill="#986c52"/><path d="m20 16 3 1 2-2" fill="none" stroke="#84543d" stroke-width="1.5"/><path d="M11 39Q25 19 46 27Q45 46 22 47Z" fill="#fff3d2" stroke="#bc9660" stroke-width="1.6"/><circle cx="37" cy="27" r="9" fill="#ffdfc0" stroke="#b08b69" stroke-width="1.5"/><path d="M31 27q2 2 4 0M39 27q2 2 4 0M19 35l13 8" stroke="#a27655" stroke-width="1.5" fill="none"/>';
 const defaultColors={expressed:5,feed:0,sleep:1,stool:2,tummy:3,pee:4,bottle:4,ad:3,navel:6,bath:6,swim:3,cut:4};
 const defaults=[...cards,'ad','navel'];
+const initialRoutines=structuredClone([...routines.values()]);
 const configKey='yuandian-preview-items-compare-v2';
 let migrated=false,pinnedMetrics=[];
 let styles={},filter='all',descending=true;
@@ -780,7 +786,7 @@ try{
 seedActivities();
 function saveSettings(){
     try{
-        window.localStorage.setItem(configKey,JSON.stringify({items:[...routines.values()],migrated,pinnedMetrics,cards,styles,descending,hideGrowth:$('homeGrowth').hidden}));
+        window.localStorage.setItem(childKey(configKey),JSON.stringify(homeConfig()));
     }catch{showToast('浏览器无法保存设置，仅本次有效');}
 }
 function theme(k){
@@ -1622,6 +1628,7 @@ function mine(view){
     fillSettings();
     $('babyName').textContent=[profile.name,$('babyAge').textContent].filter(Boolean).join(' · ');
     one('#myBaby .avatar').replaceChildren(...[...one('.baby .avatar').childNodes].map(n=>n.cloneNode(true)));
+    if(view===personal)drawFamily();
     for(const el of [personal,prefs,babyInfo,familyPage])el.hidden=el!==view;
     one('.diary-content').scrollTop=0;window.scrollTo(0,0);
 }
@@ -1663,7 +1670,7 @@ const scopeHints={
     moments:'仅限标记为亲友可见的内容'
 };
 const presets={care:['daily','plans','growth','moments'],read:['moments']};
-const relatives=[
+let relatives=[
     {name:'爸爸',role:'care',scopes:[...presets.care]},
     {name:'奶奶',role:'read',scopes:[...presets.read]}
 ];
@@ -1814,6 +1821,214 @@ $('user').onclick=()=>{
     $('alias').value=$('nickname').textContent;
     $('saveName').onclick=()=>{$('nickname').textContent=$('alias').value.trim()||$('nickname').textContent;closeSheet();};
 };
+// The demo holds two isolated diaries in memory. Only presentation preferences persist.
+function homeConfig(){
+    return {items:[...routines.values()],migrated,pinnedMetrics,cards,styles,descending,hideGrowth:$('homeGrowth').hidden};
+}
+function captureChild(){
+    return {profile,records,localStorage,relatives,config:homeConfig(),order,folded};
+}
+function makeTwin(copy){
+    const items=[...initialRoutines,...activities.map(([id,name,,method])=>({id,name,method,symbol:id,frequency:'rare'}))];
+    const standard={items,cards:[...defaults,...activities.map(a=>a[0])],styles:{},pinnedMetrics:[],descending:true,migrated:true,hideGrowth:false};
+    let config=copy?structuredClone(homeConfig()):standard;
+    let layout=copy?{order:[...order],folded:[...folded]}:{order:defaultOrder,folded:['growth','activity']};
+    try{
+        config=JSON.parse(window.localStorage.getItem('twin-'+configKey))||config;
+        layout=JSON.parse(window.localStorage.getItem(storage+'twin-layout'))||layout;
+    }catch{}
+    try{
+        window.localStorage.setItem('twin-'+configKey,JSON.stringify(config));
+        window.localStorage.setItem(storage+'twin-layout',JSON.stringify(layout));
+    }catch{}
+    const diary=previewStorage();
+    diary.setItem(sleepKey,ago(24));
+    const entries=[
+        {type:'feed',method:'母乳',milk:'母乳',side:'右侧',at:ago(52),endedAt:ago(38)},
+        {type:'diaper',detail:'大便',at:ago(83)},
+        {type:'sleep',at:ago(206),minutes:94},
+        {type:'feed',method:'母乳',milk:'母乳',side:'左侧',at:ago(219),endedAt:ago(208)},
+        {type:'measurement',metric:'weight',value:4.5,detail:'体重 4.5 kg',at:ago(1500)}
+    ];
+    return {profile:{name:'小满',gender:'男',birthDate:profile.birthDate},localStorage:diary,
+        records:entries.map((r,i)=>({...r,id:'twin-sample-'+i})),relatives:[],config,
+        order:[...layout.order],folded:new Set(layout.folded)};
+}
+function switchChild(id){
+    if(id===currentChild)return;
+    children[currentChild]=captureChild();
+    currentChild=id;
+    const next=children[id];
+    ({profile,records,localStorage,relatives,order,folded}=next);
+    const config=next.config;
+    for(const k of routines.keys()){
+        delete label[k];
+        if(!symbols[k])delete art[k];
+    }
+    routines.clear();
+    config.items.forEach(storeRoutine);
+    ({cards,styles,pinnedMetrics,descending,migrated}=config);
+    $('homeGrowth').hidden=config.hideGrowth;
+    if(!measures().has(trend.metric))trend.metric='feed';
+    if(!label[filter]&&!['measurement','nursing'].includes(filter))filter='all';
+    $('toast').classList.remove('show');
+    $('toast').replaceChildren();
+    editingId=null;
+    arrangeHome();
+    updateBabyIdentity();
+    renderAvatar(localStorage.getItem(avatarKey)||defaultPortrait(id));
+    familyCount();
+    milestones.switchChild(id);
+    one('.moments svg').outerHTML=picture(id?'tummy':'baby');
+    one('.moments b').textContent=id?'第一次抬头':'第一次对妈妈笑';
+    one('.moments small').textContent=id?dayAt(-2)+' · 趴着玩时，抬头看了看我。':dayAt(-4)+' · 午睡醒来，笑得眼睛都弯了。';
+    expireFeed();
+    updateTimerLabel();
+    selectDate(selectedDate);
+    $('dashboard').scrollTop=0;
+    if($('settingsView').classList.contains('active'))mine(personal);
+}
+function defaultPortrait(id){
+    const svg=picture('baby').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+    return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(id?svg.replace('#f4dbba','#c7dbee').replace('</svg>','<path d="M33 14l3-8 5 6 6-1-4 8z" fill="#6998bc"/></svg>'):svg);
+}
+function portraitFor(id){
+    const src=children[id].localStorage.getItem(avatarKey)||defaultPortrait(id);
+    return '<img alt="" src="'+escapeHtml(src)+'">';
+}
+function childName(id){
+    return escapeHtml(children[id].profile.name||'宝宝');
+}
+function childCard(id){
+    const age=ageLabels(children[id].profile.birthDate)?.[0].replace('已出生 ','第 ')||'未设生日';
+    return '<button data-child="'+id+'" aria-pressed="'+(currentChild===id)+'">'+portraitFor(id)+
+        '<span><b>'+childName(id)+'</b><small>'+age+'</small></span>'+icon('checked')+'</button>';
+}
+function drawChildren(){
+    children[currentChild].profile=profile;
+    window.twinName=twins?profile.name:'';
+    one('.baby').classList.toggle('twins',twins);
+    $('childTabs').innerHTML=twins?[0,1].map(childCard).join(''):'';
+    $('otherTimers').replaceChildren();
+    if(!twins)return;
+    const id=1-currentChild,other=children[id];
+    const active=[...timed,...other.config.items.map(item=>item.id)].map(k=>{
+        const start=other.localStorage.getItem('little-days-active-'+k);
+        if(!start)return '';
+        const name=other.config.items.find(item=>item.id===k)?.name||label[k];
+        return '<span>'+escapeHtml(name)+(k==='sleep'?'中':k==='feed'?'中':'')+' <time data-timer="'+start+'"></time></span>';
+    }).filter(Boolean);
+    if(active.length)$('otherTimers').innerHTML='<button data-child="'+id+'">'+portraitFor(id)+'<b>'+childName(id)+'</b><span>'+active.join('')+'</span><i>›</i></button>';
+    updateTimes();
+}
+function drawFamily(){
+    $('myBaby').hidden=twins;
+    $('familyChildren').innerHTML=twins?[0,1].map(id=>'<button class="pref-row" data-profile="'+id+'">'+portraitFor(id)+'<b>'+childName(id)+'</b><small>'+(id===currentChild?'当前宝宝':'宝宝资料')+'</small><i>›</i></button>').join(''):'';
+    $('pickScene').textContent=twins?'双胞胎演示 ⌄':'单宝宝演示 ⌄';
+    familyCount();
+}
+function changeScene(enable,copy=true){
+    closeSheet();
+    if(enable&&!children[1])children[1]=makeTwin(copy);
+    twins=enable;
+    if(!twins)switchChild(0);
+    drawChildren();
+    drawFamily();
+    const url=new URL(location.href);
+    url.searchParams.set('scene',enable?'twins':'single');
+    history.replaceState(history.state,'',url);
+    if($('settingsView').classList.contains('active'))mine(personal);
+}
+function scenePicker(){
+    let exists=!!children[1]||!!recall('twin-layout');
+    try{exists ||= !!window.localStorage.getItem('twin-'+configKey);}catch{}
+    sheet('切换演示场景',`<div id="scenes">
+        <button data-scene="single" aria-pressed="${!twins}"><span>${portraitFor(0)}</span><b>单宝宝</b>${icon('checked')}</button>
+        <button data-scene="twins" aria-pressed="${twins}"><span>${portraitFor(0)}<img alt="" src="${defaultPortrait(1)}"></span><b>双胞胎</b>${icon('checked')}</button>
+        ${!exists?'<label><input type="checkbox" id="copyHome" checked>为小满沿用'+childName(0)+'的事项和布局</label>':''}
+        ${twins?'<button id="copyCurrent">为'+childName(currentChild)+'沿用'+childName(1-currentChild)+'的首页布局</button>':''}
+        <p class="hint">两个宝宝分别记录、独立计时。切换场景保留本次操作，刷新后恢复演示日记。</p>
+        <small>沅点 · ${$('previewVersion').textContent}</small></div>`);
+    if($('copyCurrent'))$('copyCurrent').onclick=()=>{
+        const other=children[1-currentChild];
+        if(!confirm('复制首页分组顺序和折叠状态？不会更改事项、记录或计时。'))return;
+        order=[...other.order];folded=new Set(other.folded);
+        saveLayout();arrangeHome();renderHistory();closeSheet();showToast('已复制首页布局');
+    };
+    $('scenes').onclick=e=>{
+        const button=e.target.closest('[data-scene]');
+        if(button)changeScene(button.dataset.scene==='twins',$('copyHome')?.checked??true);
+    };
+}
+function initChildren(){
+    children[0]=captureChild();
+    one('.baby').insertAdjacentHTML('afterbegin','<div id="childTabs" aria-label="切换宝宝"></div>');
+    $('recordsView').insertAdjacentHTML('afterbegin','<div id="otherTimers"></div>');
+    $('myBaby').insertAdjacentHTML('beforebegin','<div id="familyChildren"></div>');
+    $('myBaby').parentElement.previousElementSibling.insertAdjacentHTML('beforeend','<button id="pickScene"></button>');
+    $('sceneMenu').onclick=$('pickScene').onclick=scenePicker;
+    $('familyChildren').onclick=e=>{
+        const btn=e.target.closest('[data-profile]');
+        if(btn){switchChild(Number(btn.dataset.profile));mine(babyInfo);}
+    };
+    $('childTabs').onclick=$('otherTimers').onclick=e=>{
+        const btn=e.target.closest('[data-child]');
+        if(btn)switchChild(Number(btn.dataset.child));
+    };
+    window.refreshChildren=drawChildren;
+    drawFamily();
+    if(new URLSearchParams(location.search).get('scene')==='twins')changeScene(true);
+}
+function entryOwner(k,previous){
+    const group=one('.entryFields');
+    const owner=document.createElement('button');
+    owner.type='button';
+    owner.id='entryOwner';
+    const locked=$('eventTime')?.disabled||($('routineLog')&&!previous&&running(k));
+    owner.disabled=!!locked;
+    owner.innerHTML=portraitFor(currentChild)+'<b>'+childName(currentChild)+'</b>'+(locked?'':' ⌄');
+    group.before(owner);
+    owner.onclick=()=>{
+        if($('ownerChoice'))return $('ownerChoice').remove();
+        const to=1-currentChild;
+        owner.insertAdjacentHTML('afterend','<button type="button" id="ownerChoice">'+portraitFor(to)+(previous?'将原记录转移给':'切换至')+childName(to)+' ›</button>');
+        $('ownerChoice').onclick=()=>{
+            const target=children[to],item=target.config.items.find(x=>x.id===k);
+            const day=previous?dateKey(previous.at):selectedDate;
+            if($('routineLog')){
+                if(!item||item.method!==routines.get(k)?.method||item.name!==routines.get(k)?.name||item.unit!==routines.get(k)?.unit||item.daily!==routines.get(k)?.daily)
+                    return showToast('另一宝宝没有相同的事项设置');
+                if(!previous&&target.localStorage.getItem('little-days-active-'+k))return showToast('另一宝宝正在计时');
+                if(item.daily&&target.records.some(r=>r.routineId===k&&dateKey(r.at)===day))return showToast('另一宝宝当天已完成此项');
+            }
+            if(previous){
+                if(previous.type==='measurement'&&target.records.some(r=>r.metric===k&&dateKey(r.at)===day))return showToast('另一宝宝当天已有测量值');
+                if(!confirm('将 '+profile.name+' 的这条原记录转移给 '+target.profile.name+'？未保存的修改不会转移。'))return;
+                const index=records.findIndex(r=>r.id===previous.id);
+                if(index<0)return;
+                const [record]=records.splice(index,1);
+                if(target.records.some(r=>r.id===record.id))record.id=crypto.randomUUID();
+                target.records.push(record);
+                closeSheet();persist();switchChild(to);showToast('已转移给'+profile.name);
+                return;
+            }
+            if($('measureForm')||$('multiForm')){
+                const date=$('measureDay')?.value||$('multiDate').value;
+                if(!confirm('切换宝宝会重新读取当天测量值，当前输入将清空。继续吗？'))return;
+                switchChild(to);
+                if($('multiForm'))multiMeasure(date);
+                else showMeasurement(metrics.find(m=>m.key===k),date,true);
+                return;
+            }
+            switchChild(to);
+            $('ownerChoice').remove();
+            owner.remove();
+            one('.sheetBack')?.remove();
+            entryOwner(k,null);
+        };
+    };
+}
+
 for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navMilestones','grow','成长','milestones'],['navSettings','me','我的','settings']]){
     $(id).innerHTML=icon(key)+text;
     $(id).onclick=()=>{
@@ -1824,6 +2039,7 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
 }
 switchView(false);
 showPage('records');
+initChildren();
 if(location.hash==='#settings')openPreferences();
 if(location.hash==='#growth')showMeasurement(metrics[1],selectedDate);
 if(location.hash==='#trends')$('week').click();

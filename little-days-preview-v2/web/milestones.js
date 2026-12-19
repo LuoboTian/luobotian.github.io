@@ -404,7 +404,17 @@ const milestones = (() => {
         byId('milestoneTitle').scrollIntoView({block:'start'});
         showToast('已恢复示例');
     };
-    return {render};
+    const diaries=new Map();
+    let currentChild=0;
+    function switchChild(id){
+        if(id===currentChild)return;
+        diaries.set(currentChild,{items,previousBirthday,planBirthday,draftPlan});
+        currentChild=id;
+        ({items,previousBirthday,planBirthday,draftPlan}=diaries.get(id)||{items:samples(),previousBirthday:profile.birthDate});
+        filter='all';
+        render();
+    }
+    return {render,switchChild};
 })();
 
 if (location.hash === '#milestones') showPage('milestones');
