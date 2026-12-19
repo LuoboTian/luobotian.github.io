@@ -65,6 +65,7 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
     function validateDiary(d,legacy){
         check(obj(d)&&obj(d.profile)&&text(d.profile.name)&&(!d.profile.birthDate||day(d.profile.birthDate))&&
             text(d.profile.birthDate)&&['男','女',''].includes(d.profile.gender));
+        check(d.profile.previewId==null||id(d.profile.previewId));
         check(d.avatar==null||text(d.avatar)&&/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(d.avatar));
         check(obj(d.timers)&&['','左侧','右侧'].includes(d.timers.side)&&obj(d.preferences)&&text(d.preferences.method)&&text(d.preferences.milk));
         check(d.timers.breastfeeding==null||typeof d.timers.breastfeeding==='boolean');
@@ -104,6 +105,7 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
         for(const m of d.milestones){
             check(text(m.id)&&text(m.title)&&day(m.day)&&clock(m.time)&&['visit','vaccine','checkup','other'].includes(m.type));
             check(['booked','done','pending','skip'].includes(m.status)&&Array.isArray(m.pack)&&m.pack.every(x=>text(x.label)));
+            check(m.beforeDone==null||obj(m.beforeDone)&&day(m.beforeDone.day)&&clock(m.beforeDone.time)&&['pending','booked','skip'].includes(m.beforeDone.status)&&typeof m.beforeDone.auto==='boolean');
             check(m.story==null||typeof m.story==='boolean'&&(!m.story||m.type==='other'&&m.status==='done'));
             for(const pics of [m.photos,m.reports])check(pics==null||Array.isArray(pics)&&pics.length<=6&&pics.every(v=>v==='./web/first-smile.jpg'||text(v)&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(v)));
             check(m.readings==null||obj(m.readings)&&Object.values(m.readings).every(v=>Number.isFinite(v)&&v>0));
@@ -121,7 +123,7 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
         const legacy=raw.version===1;
         const data=legacy?{format:raw.format,version:1,exportedAt:raw.exportedAt,
             children:[{...defaults(),profile:raw.profile,avatar:raw.avatar,records:raw.records,timers:raw.timers,preferences:raw.preferences}]}:raw;
-        check(Array.isArray(data.children)&&[1,2].includes(data.children.length));
+        check(Array.isArray(data.children)&&data.children.length>0);
         if(!legacy){
             check(['auto','light','dark'].includes(data.appearance)&&['small','standard','large','extraLarge','system'].includes(data.size));
             check(text(data.nickname));

@@ -41,7 +41,7 @@ const milestones = (() => {
     let currentChild=0;
     let items = samples();
     const hub=createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,target,edit,showPlan,chooseDate,
-        add:m=>items.unshift(m),remove:deleteItem,render,save:saveLocal,keep:()=>imported?null:kept.has(currentChild)});
+        add:m=>items.unshift(m),remove:deleteItem,render,save:saveLocal,keep:()=>imported||profile.previewId?null:kept.has(currentChild)});
 
     function samples(child=currentChild) {
         const today = now();
@@ -129,7 +129,8 @@ const milestones = (() => {
         const list = byId('milestoneList');
         const today = dateKey(now());
         byId('keepGrowth').checked=!imported&&kept.has(currentChild);
-        byId('keepGrowth').disabled=imported||loading;
+        byId('keepGrowth').disabled=imported||loading||!!profile.previewId;
+        byId('keepGrowth').closest('footer').hidden=!!profile.previewId;
         byId('keepGrowth').parentElement.title=imported?'导入预览仅在本页有效':'';
         hub.draw(items);
         const rows = items.filter(item => !item.story && (filter === 'all' || filter === item.type))
@@ -186,7 +187,7 @@ const milestones = (() => {
         });
         draftPlan.sort((a,b)=>a.day.localeCompare(b.day));
         renderPlan();
-        plan.showModal();
+        plan.showModal();watchEditor(plan);
         plan.scrollTop=0;
     }
 
@@ -352,7 +353,9 @@ const milestones = (() => {
         if(changes.length)api.save(date.value,changes);
         return true;
     }
-    function edit(item,action='edit'){
+    let returnToDetail=false;
+    function edit(item,action='edit',fromDetail=false){
+        returnToDetail=fromDetail;
         menu.close();
         const form=byId('milestoneForm'),done=action==='complete'||action==='past'||item?.status==='done';
         form.reset();
@@ -392,7 +395,7 @@ const milestones = (() => {
         packing=(item?.pack||checklist(type)).map(row=>({...row}));
         setDate(action==='complete'?dateKey(now()):item?.day||(done?dateKey(now()):shift(dateKey(now()),1)));
         selectType(type);
-        sheet.showModal();
+        sheet.showModal();watchEditor(sheet,fromDetail?()=>hub.detail(item):null);
         sheet.scrollTop=0;
     }
     byId('skipTask').onclick=()=>{
@@ -450,20 +453,24 @@ const milestones = (() => {
             item.readings=Object.fromEntries(api.metrics.map(m=>[m.key,api.get(m,item.day)??
                 (original?.day===item.day?original.readings?.[m.key]:undefined)]));
         }
+        if(original&&original.status!=='done'&&item.status==='done'){
+            item.beforeDone={status:original.status,day:original.day,time:original.time,auto:!!original.auto};
+        }
         if (original) Object.assign(original,item);
         else items.push(item);
         stage=['done','skip'].includes(item.status)?item.status:'open';
         if (filter!=='all') filter=type;
         saveLocal();sheet.close();
-        hub.reset();
+        if(!returnToDetail)hub.reset();
         render();
+        if(returnToDetail&&original)return hub.detail(original);
         showToast(item.status==='done'?'已加入成长足迹':'已保存事项');
     };
     byId('resetMilestones').onclick=()=>{
         filter='all';
         planBirthday='';
         if(!confirm("恢复示例会清空当前宝宝的成长记录和照片，确定继续？"))return;
-        items=samples();saveLocal();
+        items=profile.previewId?[]:samples();saveLocal();
         render();
         byId('milestoneTitle').scrollIntoView({block:'start'});
         showToast('已恢复示例');
@@ -534,7 +541,7 @@ const milestones = (() => {
         imported=true;diaries.clear();
         currentChild=0;items=lists[0];filter='all';
         previousBirthday=profile.birthDate;planBirthday=draftPlan=null;
-        if(lists[1])diaries.set(1,{items:lists[1]});
+        lists.forEach((items,id)=>{if(id)diaries.set(id,{items});});
         render();
     }
     function nextAppointment(){
@@ -542,5 +549,7 @@ const milestones = (() => {
             .sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time))[0];
         return next&&{title:next.title,time:when(next)};
     }
-    return {render,switchChild,snapshot,restore,nextAppointment,list(key){stage='open';filter=key;render();}};
+    return {render,switchChild,snapshot,restore,nextAppointment,addChild(id){
+        changed.add(id);kept.delete(id);diaries.set(id,{items:[]});
+    },list(key){stage='open';filter=key;render();}};
 })();
