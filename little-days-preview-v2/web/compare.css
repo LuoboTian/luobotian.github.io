@@ -147,9 +147,7 @@ html.night{
 #dashboard #growthContent #homeGrowth{margin-top:0}
 #recordsView.inHistory #viewBar #settingsItems{display:none}
 #dashboard [hidden],#recentEdit[hidden]{display:none}
-.manageButtons,.pickerLinks,.layoutRow,.recentRow{display:flex;gap:8px;align-items:center}
-.manageButtons button{flex:1;background:var(--green-light);border-radius:14px;font-size:.93rem;font-weight:600;min-height:48px}
-.manageButtons #newRoutine{background:var(--green);color:var(--paper)}
+.layoutRow,.recentRow{display:flex;gap:8px;align-items:center}
 .layoutRow{background:var(--white);padding:6px 10px;margin-bottom:7px;border-radius:15px;gap:1px}
 .layoutRow b{flex:1;font-size:.92rem}
 .layoutRow button{min-width:40px;font-size:1.2rem}
@@ -167,7 +165,6 @@ html.night{
 .pickerGrid button:active,.recentRow:active{opacity:.65}
 .pickerGrid .art{width:32px;height:32px}
 .pickerGrid small{font-size:.7rem;font-weight:400}
-.pickerLinks button{flex:1;font-size:.83rem}
 .recentRow{width:100%;justify-content:space-between;text-align:left;border-bottom:1px solid var(--line);min-height:57px;font-size:.86rem}
 .recentRow span{flex:none;color:var(--muted)}
 .recentRow b{margin-left:auto;font-weight:550;color:var(--ink);overflow-wrap:anywhere;text-align:right}
@@ -187,3 +184,45 @@ html.night{
 #recordPicker h3{margin:11px 0 7px}
 #dashboard .fold[aria-expanded=false]{min-height:44px}
 #dashboard{padding-bottom:4px}
+
+/* Item details and compact record management */
+#manageList :is(#layoutButton,.adminHead button),#itemDetail :is(#detailAdd,.itemHead button,select){
+  color:var(--green);background:none;border:0;font:inherit;font-size:.88rem;padding:0;min-height:42px
+}
+#manageList #layoutButton,.adminHead,.itemHead,.itemHero>div{display:flex;align-items:center;gap:10px}
+#manageList #layoutButton{width:100%;text-align:left;font-size:1rem;padding:12px 15px;border-radius:16px;background:var(--green-light);font-weight:600}
+#layoutButton span{flex:1}
+#layoutButton small{display:block;margin-top:3px;font-size:.78rem;font-weight:400}
+.adminHead{margin-top:12px;gap:14px}
+.adminHead b,.itemHead b{margin-right:auto}
+#manageList .adminHead #newRoutine,#itemDetail #detailAdd{background:var(--green-light);padding:0 12px;border-radius:14px;min-height:36px;font-weight:600}
+#manageList #visibleItems h3{color:var(--muted);font-size:.8rem;margin:9px 0 5px}
+#manageList #visibleItems>div{background:var(--white);border-radius:15px;padding:0 10px;overflow:hidden}
+#manageList .configRow{min-height:49px}
+#manageList .configRow:last-child{border:0}
+#manageList .configRow .art{width:34px;height:34px}
+#manageList .configRow i{font-style:normal;color:var(--muted);margin-left:auto}
+#manageList:not(.sorting) #visibleItems :is([data-move],[data-show],.grip),#manageList.sorting :is(details,#newRoutine,#layoutButton,#restoreItems,.configRow i,.hint:last-child),#hiddenList .configRow i{display:none}
+#manageList.sorting .configRow [data-edit]{opacity:1}
+#manageList details{border-bottom:1px solid var(--line);margin-top:8px}
+#manageList summary{color:var(--green);font-weight:550;font-size:.91rem;padding:14px 0;cursor:pointer}
+#manageList #restoreItems{color:var(--muted)}
+#itemDetail .itemHero{padding:10px 15px 14px;border-radius:18px;background:var(--tone);color:var(--text)}
+.itemHero .art{width:34px;height:34px}
+#itemDetail #detailAdd{margin-left:auto;background:var(--white);color:var(--text)}
+.itemTotals{padding-top:12px}
+.itemTotals>div{flex:1;overflow-wrap:anywhere}
+.itemTotals strong{display:block;margin-top:3px;font-size:1.2rem}
+.itemHero p{margin:12px 0 0;font-size:.85rem}
+.itemHead{justify-content:space-between;min-height:46px;font-weight:600;margin-top:6px}
+#itemDetail .itemHead :is(select,button){color:var(--text)}
+#itemPlot{background:var(--white);border-radius:15px;display:flex;height:138px;padding:12px 9px 29px;align-items:stretch}
+#itemPlot>div{flex:1;position:relative;border-bottom:1px solid var(--line)}
+#itemPlot i{background:var(--text);opacity:.85;position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:var(--height);width:58%;max-width:24px;border-radius:5px 5px 0 0}
+#itemPlot :is(span,small){position:absolute;left:50%;transform:translateX(-50%);font:normal .72rem system-ui;white-space:nowrap}
+#itemPlot span{bottom:calc(100% + 3px);color:var(--text)}
+#itemPlot small{top:calc(100% + 4px);color:var(--muted)}
+#itemPlot .hint{margin:auto}
+#itemLog .recentRow{min-height:48px;color:var(--text)}
+#itemLog b{font-size:.85rem;font-weight:500}
+#itemDetail [hidden]{display:none}
