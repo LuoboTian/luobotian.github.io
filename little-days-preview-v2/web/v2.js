@@ -266,6 +266,11 @@ function entryCard(k,previous,title=label[k]){
         note.parentElement.ontoggle=updateLabel;
         updateLabel();
     }
+    const actions=document.createElement('div');
+    actions.className='editActions';
+    anchor.before(actions);actions.append(anchor);
+    const deletion=form.querySelector('.delete-record,#deleteRoutineLog,#removeMeasure');
+    if(deletion)actions.append(deletion);
     anchor.textContent=previous?'保存修改':anchor.textContent.startsWith('结束')?'结束并保存':'保存记录';
 }
 function inlineTime(input){
@@ -906,8 +911,8 @@ function editRoutine(item,k){
         <p class="hint">计划时间仅作展示，不发送通知。</p></div>`}
         <label class="routine-option">在首页显示<input id="routinePin" type="checkbox" ${!k||cards.includes(k)?'checked':''}></label>
         <label class="routine-option">时间轴显示间隔<input id="showGap" type="checkbox" ${styles[k]?.gap===false?'':'checked'}></label>
-        <button class="save">${k?'保存修改':'创建事项'}</button>
-        ${item?'<button type="button" id="retireRoutine">停用事项</button>':''}
+        <div class="editActions"><button class="save">${k?'保存修改':'创建事项'}</button>
+        ${item?'<button type="button" id="retireRoutine">停用事项</button>':''}</div>
     </form>`);
     const form=$('routineForm'),name=$('routineName');
     if(name)name.value=item?.name||'';
@@ -1795,8 +1800,8 @@ function editMember(member){
                 <small>${k==='daily'&&care?'可新增、接手计时、修改自己记录':scopeHints[k]}</small></span>
                 <input type="checkbox" value="${k}" ${draft.scopes.includes(k)?'checked':''} ${care&&k==='daily'?'disabled':''}></label>`).join('')}</div>
             <p>${care?'除日常记录外，其他已选内容仅可查看。':'所有已选内容仅可查看。'}亲友无法邀请他人、导出备份或查看医疗附件。</p>
-            <button class="kin-primary" id="saveKin">${member?'保存权限':'预览邀请'}</button>
-            ${member?`<button id="removeKin">${member.pending?'撤回邀请':'移除亲友'}</button>`:''}`);
+            <div class="editActions"><button class="kin-primary" id="saveKin">${member?'保存权限':'预览邀请'}</button>
+            ${member?`<button id="removeKin">${member.pending?'撤回邀请':'移除亲友'}</button>`:''}</div>`);
         const name=$('kinName');
         function validate(){
             draft.name=name.value.trim();
@@ -1828,7 +1833,7 @@ function editMember(member){
 function removeMember(member){
     const action=member.pending?'撤回邀请':'移除亲友';
     sheet(action,`<p>${member.pending?'撤回后，原邀请将失效。':'移除后，'+escapeHtml(member.name)+'将无法继续查看'+baby()+'的内容。已保存的副本无法收回。'}</p>
-        <button class="save" id="confirmRemove">确认${action}</button><button class="kin-cancel" id="cancelRemove">取消</button>`);
+        <button id="confirmRemove">确认${action}</button><button class="kin-cancel" id="cancelRemove">取消</button>`);
     $('cancelRemove').onclick=closeSheet;
     $('confirmRemove').onclick=()=>{
         relatives.splice(relatives.indexOf(member),1);
@@ -1869,9 +1874,8 @@ function asGuest(m){
             ${care?'<p>可新增日常记录、接手计时，只能修改本人记录。</p>':''}`;
     }
     if(shared('plans')){
-        milestones.render();
-        const next=one('#milestoneList .ms-next');
-        body+=`<h3>下一件大日子</h3><div class="kin-group kin-field">${next?escapeHtml(next.querySelector('strong').textContent)+'<small>'+escapeHtml(next.querySelector('time').textContent)+'</small>':'暂无已预约的日程'}</div>`;
+        const next=milestones.nextAppointment();
+        body+=`<h3>下一件大日子</h3><div class="kin-group kin-field">${next?escapeHtml(next.title)+'<small>'+escapeHtml(next.time)+'</small>':'暂无已预约的日程'}</div>`;
     }
     if(shared('growth'))body+=`<h3>生长数据</h3><div class="kin-group kin-metrics">${metrics.map(m=>`<div><small>${m.name}</small><b>${measurements(m).at(-1)?.value??'—'} ${m.unit}</b></div>`).join('')}</div>`;
     if(shared('moments'))body+=`<h3>成长瞬间</h3><div class="kin-group kin-moment">${one('.moments').innerHTML}</div>`;
