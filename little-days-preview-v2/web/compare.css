@@ -282,3 +282,72 @@ html.night{
 #axisSummary{align-items:center}
 #axisSummary #feedingTotal{font:inherit;font-weight:600;color:var(--green);background:none;border:0;padding:0;min-height:44px;white-space:nowrap}
 @media(max-width:365px){.inHistory .day-stats{flex-wrap:wrap;gap:0 4px}#axisSummary{gap:0 4px;font-size:.72rem}.inHistory #week{font-size:.74rem;gap:1px}.inHistory #week .line{display:none}}
+
+/* Record editor: fit the contents, including the expanded time picker. */
+#backdrop:has(.entryFields){align-items:flex-end}
+#backdrop .sheet:has(.entryFields){
+    height:auto;max-height:88dvh;padding:9px 16px calc(8px + env(safe-area-inset-bottom));
+    border-radius:26px 26px 0 0;overscroll-behavior:contain;scroll-padding:12px
+}
+.sheet:has(.entryFields) .handle{margin-bottom:9px;background:var(--line)}
+.sheet:has(.entryFields) .sheet-head{margin-bottom:10px;min-height:44px}
+.sheet:has(.entryFields) .sheetBack{top:22px}
+#backdrop:has(.entryFields) #formTitle{display:flex;align-items:center;gap:9px;font-size:1.16rem;margin:0;overflow-wrap:anywhere}
+#formTitle span:has(svg){display:grid;place-items:center;background:var(--tone);color:var(--text);width:40px;height:40px;border-radius:15px;flex:none}
+#formTitle span .art{width:32px;height:32px}
+#formTitle span .line{width:24px;height:24px}
+#formBody .entryFields .field[hidden],#formBody .entryFields .field select[hidden]{display:none}
+#formBody:has(.entryFields) :is(form,.measurement){margin:0;padding:0}
+#formBody:has(.entryFields) .hint{margin:0 2px 10px;text-align:left;font-size:.8rem}
+.entryFields,.entryClock{border-radius:18px;background:var(--white);padding:0 14px;margin:0 0 10px}
+.entryFields:empty{display:none}
+#formBody :is(.entryFields,.entryClock) > :is(.field,label){
+    display:flex;align-items:center;justify-content:space-between;min-height:52px;
+    margin:0;padding:5px 0;gap:8px;border-radius:0;background:none;font-size:.94rem;color:var(--ink)
+}
+#formBody :is(.entryFields,.entryClock) > :is(.field,label):not([hidden]) ~ :is(.field,label){border-top:1px solid var(--line)}
+#formBody .entryFields .field:has([data-group]){display:block;padding:9px 0}
+#formBody .entryFields .field:has([data-group]) > label{display:none}
+#formBody .entryFields .chips{display:flex;flex-wrap:nowrap;gap:4px;margin:0}
+#formBody .entryFields .chip{flex:1;border:none;background:transparent;color:var(--muted);font-size:.88rem;border-radius:11px;padding:0 6px;min-height:38px;white-space:nowrap}
+#formBody .entryFields .chip:is(.selected,[aria-pressed=true]){color:var(--text);background:var(--tone);font-weight:650}
+#formBody .entryFields .volume{padding:10px 0 0;margin:0}
+#formBody .entryFields .sizes{padding:8px 0 12px;margin:0}
+#formBody .entryFields .sizes button:not([aria-pressed=true]),#formBody .entryFields .volume button{background:var(--tone);color:var(--text)}
+#formBody :is(.entryFields,.entryClock) .field label{font-size:.94rem;margin:0;color:var(--ink);flex:none}
+#formBody .entryFields .field :is(input,select){min-width:0;max-width:56%;font:inherit;font-size:16px;text-align:right;color:var(--text);background:none;border:0;padding:6px 0}
+#formBody .entryFields .field select{appearance:auto}
+.entryClock button,.entryNote summary{font:inherit;border:none;background:none;color:var(--green);padding:0;min-height:44px}
+.entryClock .entryTime{font-variant-numeric:tabular-nums;white-space:pre;font-weight:550;font-size:.94rem}
+.entryTime:after{content:'›';display:inline-block;color:var(--muted);margin-left:7px}
+.entryTime[aria-expanded=true]:after{transform:rotate(90deg)}
+.entryTime:disabled:after{display:none}
+.entryClock .sleep-total,.entryDuration:not(:empty){display:flex;align-items:center;min-height:42px;border-top:1px solid var(--line);font-size:.86rem;color:var(--muted)}
+#entryWheels{border-top:1px solid var(--line);padding-top:6px}
+.wheelTrack{display:grid;grid-template-columns:1.7fr 1fr 1fr;position:relative;isolation:isolate;font-variant-numeric:tabular-nums}
+.wheelTrack:before{content:'';position:absolute;inset:36px 0;background:var(--green-light);border-radius:10px;z-index:-1}
+.timeWheel{height:108px;overflow-y:auto;padding:36px 0;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;text-align:center;position:relative}
+.timeWheel::-webkit-scrollbar{display:none}
+.timeWheel div{height:36px;line-height:36px;scroll-snap-align:center;color:var(--muted);cursor:pointer}
+.timeWheel .current{font-weight:650;color:var(--green)}
+.wheelActions{display:flex;gap:18px;font-size:.9rem}
+.wheelActions button:last-child{margin-left:auto;font-weight:650}
+.entryNote{margin:-8px 0 4px}
+.entryNote summary{display:flex;align-items:center;font-size:.88rem;cursor:pointer;width:fit-content;padding:0 5px}
+.entryNote summary::-webkit-details-marker{display:none}
+.entryNote summary:before{content:'＋';font-size:1.1rem;margin-right:4px}
+.entryNote[open] summary:before{content:'−'}
+#entryNote{width:100%;border:0;border-radius:14px;padding:12px 14px;background:var(--white);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
+#formBody:has(.entryFields) .save:not(.delete-record){display:block;min-height:48px;margin:0;padding:10px;border-radius:15px}
+#formBody:has(.entryFields) :is(.delete-record,#deleteRoutineLog,#removeMeasure){display:block;padding:0;margin:2px 0 -5px;color:#ad514d;background:none}
+.night #formBody:has(.entryFields) :is(.delete-record,#deleteRoutineLog,#removeMeasure){color:#f5a99e}
+@media(max-width:360px){
+    #formBody .entryFields .chip{font-size:.81rem;padding:0 4px}
+    #formBody .entryFields .chips{gap:2px}
+    .entryFields,.entryClock{padding:0 10px}
+}
+#formBody .entryFields .amountPicker{border-top:1px solid var(--line)}
+#formBody .entryFields .sizes button{white-space:nowrap;padding-inline:2px}
+#formBody .entryFields .chips:has([aria-pressed]){flex:1}
+#formBody:has(.entryFields) .save:disabled{opacity:.5}
+#formBody .entryFields .volume input{font-size:1.6rem}

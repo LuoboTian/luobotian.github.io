@@ -224,20 +224,6 @@ a.pref-row span{margin-left:auto;color:var(--muted);font-size:.875rem;overflow-w
     .sleep-timeline .day-row:not(.sleep-row) { font-size:0.8125rem }
 }
 .modal-backdrop:has(.entry-menu,.sleep-actions){align-items:flex-end}
-.modal-backdrop:has(#eventTime){align-items:flex-end}
-.sheet:has(#eventTime){
-    height:50dvh;max-height:100dvh;border-radius:24px 24px 0 0;
-    padding:10px 16px calc(12px + env(safe-area-inset-bottom));
-}
-.sheet:has(#eventTime) .sheet-head{margin-bottom:6px}
-.sheet:has(#eventTime) .field:not([hidden]){
-    display:flex;align-items:center;gap:6px;margin:7px 0;
-}
-.sheet:has(#eventTime) .field label{margin:0 auto 0 0;font-size:0.8125rem;flex:none}
-.sheet:has(#eventTime) .chips,.sheet:has(#eventTime) .chip{margin:0}
-.sheet:has(#eventTime) .chip{padding:8px;font-size:0.8125rem;white-space:nowrap}
-.sheet:has(#eventTime) input,.sheet:has(#eventTime) select{min-width:0;width:62%;padding:9px 5px;font-size:0.875rem}
-.sheet:has(#eventTime) .save{margin-top:5px;padding:12px}
 .sheet:has(.entry-menu){border-radius:24px 24px 0 0;padding:10px 18px calc(8px + env(safe-area-inset-bottom))}
 .sheet:has(.entry-menu) .sheet-head{justify-content:center}
 .sheet:has(.entry-menu) .sheet-head h2{font-size:1.0625rem}
@@ -270,11 +256,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=18"><link rel="stylesheet" href="./web/compare.css?compare=18"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=19"><link rel="stylesheet" href="./web/compare.css?compare=19"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<span class="version">1.0.79</span></div>
+<span class="version">1.0.80</span></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -1019,6 +1005,7 @@ function sleepActions(){
     };
     document.getElementById('sleepManual').onclick=()=>openForm('sleep');
 }
+function entryNote(){return document.getElementById('entryNote')?.value.trim()||''}
 function openForm(k,existing=null,running=null){
 document.getElementById('toast').classList.remove('show');
 document.querySelector('.sheet').scrollTop=0;
@@ -1033,10 +1020,11 @@ if(k==='sleep'||k==='tummy'){
             '<div class="field"><label for="position">睡姿</label><select id="position"><option value="">未标记</option><option>左侧</option><option>右侧</option><option>仰卧</option></select></div>'
             : '<div class="field"><label for="minutes">时长（分钟）</label><input type="number" min="0" step="any" id="minutes"></div>')+
         '<button class="save" id="saveActivity">'+(running?'结束并保存':existing?'保存修改':'保存记录')+'</button>'+(existing?'<button class="save delete-record" onclick="deleteRecord()">删除这条记录</button>':'');
+    window.entryCard(k,existing,sleep?'睡眠':'练习趴');
     const minutes=document.getElementById('minutes'), position=document.getElementById('position');
     if(minutes){minutes.required=true;minutes.min='0.01';minutes.value=existing?.minutes||'';}
     const from=document.getElementById('eventTime'), to=document.getElementById('sleepEnd');
-    if(running)from.disabled=true;
+    if(running)from.disabled=document.getElementById('eventTimeButton').disabled=true;
     const readTime=(input,original)=>original && localMinute(original)===input.value ? new Date(original) : new Date(input.value);
     function updateSleep(){
         const a=readTime(from,start),b=readTime(to,oldEnd);
@@ -1053,7 +1041,7 @@ if(k==='sleep'||k==='tummy'){
         document.getElementById('nextDay').onclick=()=>{
             const day=new Date(to.value);
             day.setDate(day.getDate()+1);
-            to.value=localMinute(day);
+            to.value=localMinute(day);to.dispatchEvent(new Event("input"));
             updateSleep();
         };
         updateSleep();
@@ -1067,11 +1055,11 @@ if(k==='sleep'||k==='tummy'){
             if(activeSleep()!==running)return showToast('睡眠计时已变更，请重新打开');
             const wake=readTime(to,oldEnd);
             if(wake>now())return showToast('结束时间不能晚于现在');
-            changeActivityTimer('结束','睡觉',wake.toISOString(),position.value);
+            changeActivityTimer('结束','睡觉',wake.toISOString(),position.value,entryNote());
             closeSheet();
             return;
         }
-        const item={...existing,id:existing?.id||crypto.randomUUID(),type:k,at:readTime(from,start).toISOString(),minutes:duration,side:position?.value||''};
+        const item={...existing,note:entryNote(),id:existing?.id||crypto.randomUUID(),type:k,at:readTime(from,start).toISOString(),minutes:duration,side:position?.value||''};
         if(sleep)delete item.endedAt;
         if(existing)records=records.map(r=>r.id===item.id?item:r);else records.push(item);
         persist();closeSheet();selectDate(dateKey(item.at));showToast(existing?'已保存修改':'已添加记录');if(!existing)window.previewSaved?.(item);
@@ -1088,8 +1076,8 @@ const fields=k==='feed'?`
         <button class="chip" data-group="method" onclick="setFeedMethod(this.textContent)">配方奶</button>
         <button class="chip" data-group="method" onclick="setFeedMethod(this.textContent)">母乳亲喂</button>
     </div></div>
-    <div class="field"><label for="amount">奶量（毫升，可不填）</label><input id="amount" type="number" min="0" step="any" placeholder="例如 120" inputmode="decimal"></div>
-    <div class="field"><label for="feedSide">喂养侧别（可选）</label><select id="feedSide"><option value="">未标记</option><option>左侧</option><option>右侧</option></select></div>
+    <div class="amountPicker">${window.volumePicker('amount')}</div>
+    <div class="field"><label for="feedSide">喂养侧</label><select id="feedSide"><option value="">未标记</option><option>左侧</option><option>右侧</option></select></div>
 `:`<div class="field"><label>尿布情况</label><div class="chips"><button class="chip" data-group="detail" onclick="pick(this)">小便</button><button class="chip selected" data-group="detail" onclick="pick(this)">大便</button><button class="chip" data-group="detail" onclick="pick(this)">都有</button><button class="chip" data-group="detail" onclick="pick(this)">干爽</button></div></div>`;
 document.getElementById('formBody').innerHTML=fields+timeField(existing?.at||entryDate(),'eventTime','发生时间')+`
     <button class="save" onclick="saveManual()">${existing?'保存修改':k==='feed'?'保存喂养记录':'保存尿布记录'}</button>
@@ -1098,7 +1086,7 @@ if(k==='feed'){
     const field=document.getElementById('eventTime').parentElement;
     field.querySelector('label').textContent='开始时间';
     field.insertAdjacentHTML('afterend',timeField(null,'feedEnd','结束时间（可选）'));
-    if(existing?.endedAt)document.getElementById('feedEnd').value=localMinute(existing.endedAt);
+    if(existing?.endedAt||existing?.minutes)document.getElementById('feedEnd').value=localMinute(existing.endedAt||Date.parse(existing.at)+existing.minutes*60000);
     document.getElementById('feedSide').value=existing?.side||'';
     document.getElementById('amount').value=existing?.amount??'';
     const nursing=existing?.side && !existing.amount && (existing.endedAt || existing.needsEnd);
@@ -1112,6 +1100,7 @@ if(existing?.needsEnd){
     if(day)day.hidden=true;
 }
 document.getElementById('backdrop').classList.add('show');
+window.entryCard(k,existing);
 }
 function setFeedMethod(method){
     const nursing=method==='母乳亲喂';
@@ -1120,8 +1109,9 @@ function setFeedMethod(method){
         button.classList.toggle('selected',active);
         button.setAttribute('aria-pressed',String(active));
     });
-    document.getElementById('amount').parentElement.hidden=nursing;
+    document.querySelector('.amountPicker').hidden=nursing;
     document.getElementById('feedSide').parentElement.hidden=!nursing;
+    document.getElementById('feedSide').dispatchEvent(new Event('methodchange',{bubbles:true}));
 }
 function localMinute(value){const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function timeField(value=now(),id='eventTime',label='发生时间'){
@@ -1135,7 +1125,7 @@ function saveManual(){
 if(!document.getElementById('eventTime').value)return;
 if(new Date(document.getElementById('eventTime').value)>now())return showToast('记录时间不能晚于现在');
 const original=records.find(item=>item.id===editingId);
-const r={id:editingId||crypto.randomUUID(),type:currentKind,at:timeValue()};
+const r={id:editingId||crypto.randomUUID(),type:currentKind,note:entryNote(),at:timeValue()};
 if(original&&localMinute(original.at)===localMinute(r.at))r.at=original.at;
 if(currentKind==='diaper') r.detail=selected('detail');
 if(currentKind==='feed'){
@@ -1164,7 +1154,7 @@ if(currentKind==='feed'){
     }
 }
 if(editingId){
-    if(original?.minutes&&original.endedAt)r.minutes=undefined;
+    if(currentKind==='feed'&&original?.minutes)r.minutes=undefined;
     records=records.map(x=>x.id===editingId?{...x,...r}:x);
 }else records.push(r);
 persist();closeSheet();selectDate(dateKey(r.at));showToast(original?'已保存修改':'已添加记录');if(!original)window.previewSaved?.(r);
@@ -1293,7 +1283,7 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshTimer();
 });
 window.addEventListener('pageshow', refreshTimer);
-function changeActivityTimer(action, label, when = new Date().toISOString(), side='') {
+function changeActivityTimer(action, label, when = new Date().toISOString(), side='',note='') {
     const type = label === '睡觉' ? 'sleep' : 'tummy';
     const key = 'little-days-active-' + type;
     const start = localStorage.getItem(key);
@@ -1307,7 +1297,7 @@ function changeActivityTimer(action, label, when = new Date().toISOString(), sid
     if (!start) return showToast('请先开始记录' + label);
     const id = type + '-' + Date.parse(start);
     if (!records.some(record => record.id === id)) {
-        const next=[...records,{id,type,at:start,side,minutes:Math.max(0,Date.parse(when)-Date.parse(start))/60000}];
+        const next=[...records,{id,type,at:start,side,note,minutes:Math.max(0,Date.parse(when)-Date.parse(start))/60000}];
         localStorage.setItem(KEY,JSON.stringify(next));
         records=next;
     }
@@ -1359,5 +1349,5 @@ function showToast(s){let e=document.getElementById('toast');e.textContent=s;e.c
 load();</script>
 <script src="./web/milestones.js"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/v2.js?compare=18"></script>
+<script src="./web/v2.js?compare=19"></script>
 </body></html>
