@@ -470,14 +470,62 @@ function itemDetails(k,range=7,expanded=false){
             const list=days.get(day)||[];
             const grouped=timelineRows([...list].reverse());
             const value=isDuration?duration(grouped):isBottle(k)?totalMl(list):grouped.length;
-            return {day,value};
+            return {day,value,hasData:list.length>0};
         });
+        const plot=$('itemPlot');
         const max=Math.max(...series.map(p=>p.value));
-        if(!max){$('itemPlot').innerHTML='<p class="hint">这段时间暂无可统计数据</p>';return;}
-        const step=Math.ceil(range/7);
+        if(!max){plot.innerHTML='<p class="hint">这段时间暂无可统计数据</p>';return;}
+        const scale=Math.pow(10,Math.floor(Math.log10(max/4)));
+        const step=isDuration&&max>=120?
+            Math.ceil(max/4/60)*60:
+            Math.max(1,[1,2,2.5,3,4,5,6,8,10].map(n=>n*scale).find(n=>n>=max/4&&Number.isInteger(n))||Math.ceil(max/4));
+        const ticks=Math.ceil(max/step);
+        const top=ticks*step;
         const display=v=>isDuration?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):v;
-        $('itemPlot').innerHTML=series.map(({day,value},i)=>`<div title="${day} · ${value} ${unit}" style="--height:${value/max*72}%">
-            <i>${range===7&&value?'<span>'+display(value)+'</span>':''}</i><small>${(range-1-i)%step===0?day.slice(5).replace('-','/'):''}</small></div>`).join('');
+        const columns=Math.min(range,Math.max(3,Math.floor((plot.clientWidth-63)/44)));
+        const labels=Array.from({length:columns},(_,i)=>Math.round(i*(range-1)/(columns-1)));
+        plot.innerHTML=`<div class="plotReadout">
+            <button aria-label="前一天数据" id="plotPrev">${icon('back')}</button>
+            <output id="plotValue" aria-live="polite"></output>
+            <button aria-label="后一天数据" id="plotNext">${icon('back')}</button></div>
+            <div id="plotTrack" tabindex="0" role="slider" aria-label="按日期查看趋势" aria-valuemin="1" aria-valuemax="${range}">
+            ${Array.from({length:ticks+1},(_,i)=>`<div class="guide" style="bottom:${100*i/ticks}%"><span>${display(i*step)}</span></div>`).join('')}
+            ${series.map(({value},i)=>`<div class="plotColumn" aria-hidden="true"><i style="height:${value/top*100}%"></i></div>`).join('')}
+            <div class="plotDates">${labels.map(i=>`<small style="left:${(i+.5)/range*100}%">${series[i].day.slice(5).replace('-','/')}</small>`).join('')}</div></div>`;
+        const track=$('plotTrack'),bars=track.querySelectorAll('.plotColumn');
+        let index=-1;
+        function select(i){
+            i=Math.min(range-1,Math.max(0,i));
+            if(i===index)return;
+            bars[index]?.classList.remove('selected');
+            index=i;
+            bars[i].classList.add('selected');
+            const {day,value,hasData}=series[i];
+            const text=!hasData?'暂无记录':isDuration?span(value):value+' '+unit;
+            $('plotValue').innerHTML=`<span>${day.replaceAll('-','/')}</span> <b>${text}</b>`;
+            track.setAttribute('aria-valuenow',i+1);
+            track.setAttribute('aria-valuetext',day+' '+text);
+            $('plotPrev').disabled=i===0;
+            $('plotNext').disabled=i===range-1;
+        }
+        function locate(e){
+            const rect=track.getBoundingClientRect();
+            select(Math.floor((e.clientX-rect.left)/rect.width*range));
+        }
+        track.onpointerdown=e=>{
+            if(!e.isPrimary||e.button!==0)return;
+            track.setPointerCapture(e.pointerId);
+            locate(e);
+        };
+        track.onpointermove=e=>{if(track.hasPointerCapture(e.pointerId))locate(e);};
+        track.oncontextmenu=e=>e.preventDefault();
+        track.onkeydown=e=>{
+            const keys={ArrowLeft:index-1,ArrowRight:index+1,ArrowDown:index-1,ArrowUp:index+1,Home:0,End:range-1};
+            if(Object.hasOwn(keys,e.key)){e.preventDefault();select(keys[e.key]);}
+        };
+        $('plotPrev').onclick=()=>select(index-1);
+        $('plotNext').onclick=()=>select(index+1);
+        select(range-1);
     }
     function listHistory(){
         $('allHistory').textContent=expanded?'收起':'全部 '+history.length+' 条 ›';
