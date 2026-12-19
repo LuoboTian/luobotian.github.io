@@ -542,7 +542,53 @@ function growthTile(m,until,home){
         <strong>${last?.value??'—'} <small>${m.unit}</small></strong>
         <small>${stamp}</small></button>`;
 }
-function growthCurve(m,series){
+// Day zero is the date of birth, regardless of the inclusive age label in the header.
+function growthCurve(m,series,focusDay){
+    const source=window.whoInfant?.[m.key];
+    const table=source?.[profile.gender];
+    const birth=dateNumber(profile.birthDate);
+    const age=r=>dateNumber(dateKey(r.at))-birth;
+    const focus=series.find(r=>dateKey(r.at)===focusDay)||series.at(-1);
+    const pointDay=focus?age(focus):dateNumber(dayAt(0))-birth;
+    const reason=!source?'参考表未加载':!table||!Number.isFinite(birth)?'请先在宝宝资料中填写性别和出生日期':
+        pointDay<0||pointDay>=table.length?'所选测量不在出生至 730 日龄内':'';
+    if(reason)return measuredOnly(m,series)+`<p class="hint">${reason}，仅展示实测数据。</p>`;
+    const valid=series.filter(r=>age(r)>=0&&age(r)<table.length);
+    const end=Math.min(table.length-1,Math.max(28,Math.ceil(Math.max(pointDay,...valid.map(age))/14)*14));
+    const samples=table.slice(0,end+1);
+    const values=valid.map(r=>r.value);
+    const lo=Math.floor(Math.min(...samples.map(row=>row[0]),...values));
+    const hi=Math.ceil(Math.max(...samples.map(row=>row[2]),...values));
+    const x=d=>+(32+272*d/end).toFixed(2);
+    const y=v=>+(137-118*(v-lo)/(hi-lo)).toFixed(2);
+    const line=col=>samples.map((row,d)=>x(d)+','+y(row[col]));
+    const measured=valid.map(r=>x(age(r))+','+y(r.value)).join(' ');
+    const ticks=[0,.5,1].map(t=>lo+t*(hi-lo));
+    const [low,mid,high]=table[pointDay];
+    const rounded=v=>v.toFixed(m.key==='weight'?2:1);
+    const title=m.key==='height'?'卧位身长':m.name;
+    const unit=m.unit;
+    return `<section class="growth-reference">
+        <div class="ref-heading"><span>WHO · ${profile.gender}宝宝 · ${title} (${unit})</span><a target="_blank" rel="noopener noreferrer" href="https://www.who.int/tools/child-growth-standards/standards/${source.source}">数据来源 ↗</a></div>
+        <svg viewBox="0 0 320 164" role="img" aria-label="${title}，从出生至 ${end} 日龄。浅色为第 3 至第 97 百分位，虚线为中位数，实线为宝宝实测值">
+            ${ticks.map(v=>`<path d="M32 ${y(v)}H304" stroke="#e1e6df"/><text x="26" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('')}
+            <polygon points="${line(0).concat(line(2).reverse()).join(' ')}" fill="#dcece0" fill-opacity=".9"/>
+            <polyline points="${line(1).join(' ')}" stroke="#678977" stroke-width="1.6" stroke-dasharray="4 4" fill="none"/>
+            <polyline points="${measured}" fill="none" stroke="#145d47" stroke-linejoin="round" stroke-width="2.5"/>
+            ${valid.map(r=>`<circle cx="${x(age(r))}" cy="${y(r.value)}" r="${r===focus?4.5:3}" fill="${r===focus?'#145d47':'#fffefa'}" stroke="#145d47" stroke-width="1.8"><title>${age(r)} 日龄 · ${r.value} ${unit}</title></circle>`).join('')}
+            ${[0,.25,.5,.75,1].map(r=>Math.round(end*r)).map(d=>`<text x="${x(d)}" y="157" text-anchor="${d===0?'start':d===end?'end':'middle'}">${d?d+' 天':'出生'}</text>`).join('')}
+        </svg>
+        <div class="ref-legend"><span>实测</span><span>中位数</span><span>P3–P97</span></div>
+        <div class="ref-value"><span>${pointDay?pointDay+' 日龄':'出生时'}${focus?' · 实测 '+focus.value+' '+unit:''}</span><b>参考 ${rounded(low)}–${rounded(high)} ${unit}</b></div>
+        <p class="ref-note">足月儿参考，未做早产校正。单次测量不能判断发育是否正常。</p>
+        ${valid.length!==series.length?'<p class="ref-note">超出 0–730 日龄的记录仅在历史列表中显示。</p>':''}
+        <details class="ref-guide"><summary>怎么看参考曲线？</summary>
+        <p>浅色带表示同日龄、同性别的 WHO 标准中第 3 至第 97 百分位。虚线是第 50 百分位，本次对应 ${rounded(mid)} ${unit}。中位数不是必须达到的目标。</p>
+        <p>适用于足月婴幼儿参考，按出生日为 0 天计算，未做早产校正。${m.key==='height'?'此阶段请记录平躺时量得的身长。':''}建议结合连续测量观察变化，有疑问请咨询儿保医生。</p></details>
+        </section>`;
+}
+
+function measuredOnly(m,series){
     if(!series.length)return '<p class="hint">还没有测量记录，记下第一次测量吧。</p>';
     const values=series.map(r=>r.value),low=Math.min(...values),high=Math.max(...values);
     const first=series[0],last=series.at(-1);
@@ -558,7 +604,9 @@ function growthCurve(m,series){
         ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" fill="#fffefa" stroke="#528264" stroke-width="2"><title>${caption(series[i])}</title></circle>`).join('')}</svg>
         <div><span>${caption(first)}</span><span>${series.length>1?caption(last):''}</span></div>`;
 }
+let activeMetric=1;
 function plot(index){
+    activeMetric=index;
     $('metrics').innerHTML=metrics.map(m=>growthTile(m,dayAt(0),false)).join('');
     [...$('metrics').children].forEach((b,i)=>{
         b.setAttribute('aria-pressed',i===index);
@@ -575,10 +623,10 @@ function showMeasurement(m,day){
     const last=series.at(-1);
     sheet(m.name+'详情',`<div class="measurement">
         <div class="panel"><div class="last-size">最近测量 <b>${last?last.value+' '+m.unit:'—'}</b></div>
-        <div class="growth-curve">${growthCurve(m,series)}</div></div>
+        <div class="growth-curve">${growthCurve(m,series,day)}</div></div>
         <form id="measureForm">
             <label>测量日期<input type="date" id="measureDay" required max="${dayAt(0)}" value="${day}"></label>
-            <label>${m.name}<input id="measureValue" type="number" inputmode="decimal" required step="0.01" min="0.01" placeholder="填写实测值" value="${existing?.value??''}">${m.unit}</label>
+            <label>${m.key==='height'?'身长（卧位）':m.name}<input id="measureValue" type="number" inputmode="decimal" required step="0.01" min="0.01" placeholder="填写实测值" value="${existing?.value??''}">${m.unit}</label>
             <button class="save">${existing?'保存修改':'记录'+m.name}</button>
             ${existing?'<button type="button" id="removeMeasure">删除当天测量</button>':''}
         </form>
@@ -849,7 +897,7 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
     $(id).onclick=()=>{
         showPage(page);
         if(page==='settings')mine(personal);
-        if(page==='milestones')fullList(false);
+        if(page==='milestones'){fullList(false);plot(activeMetric);}
     };
 }
 switchView(false);

@@ -288,3 +288,18 @@ button{cursor:pointer}
 .measure-history b{margin-left:auto;color:var(--green)}
 #removeMeasure{color:#984b39}
 @media(max-width:359px){#homeGrowth strong{font-size:1.05rem}#homeGrowth:not([hidden]){gap:5px}}
+
+.growth-reference{margin-top:13px}
+.growth-reference text{font:12px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;fill:#5c695f}
+.growth-reference .ref-heading,.growth-reference .ref-value,.growth-reference .ref-legend{flex-wrap:wrap}
+.ref-heading a{color:var(--green);text-underline-offset:3px}
+.ref-legend span{display:flex;align-items:center;gap:5px}
+.ref-legend span::before{content:"";display:block;width:16px;border-top:3px solid #145d47}
+.ref-legend span:nth-child(2)::before{border-top:2px dashed #678977}
+.ref-legend span:last-child::before{border:0;height:10px;background:#dcece0}
+.ref-value{margin-top:14px;padding:10px 0 0;border-top:1px solid var(--line)}
+.ref-value b{font-size:.87rem;color:#245a43}
+.ref-note,.ref-guide{font-size:.76rem;line-height:1.6;color:#60685f;margin:7px 0 0}
+.ref-guide summary{cursor:pointer;color:var(--green);padding:5px 0}
+.ref-guide p{margin:6px 0}
+#milestonesView #curve svg{stroke:none;stroke-width:1;stroke-linecap:butt}
