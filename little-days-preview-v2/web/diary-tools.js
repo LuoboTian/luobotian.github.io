@@ -104,6 +104,8 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
         for(const m of d.milestones){
             check(text(m.id)&&text(m.title)&&day(m.day)&&clock(m.time)&&['visit','vaccine','checkup','other'].includes(m.type));
             check(['booked','done','pending','skip'].includes(m.status)&&Array.isArray(m.pack)&&m.pack.every(x=>text(x.label)));
+            check(m.story==null||typeof m.story==='boolean'&&(!m.story||m.type==='other'&&m.status==='done'));
+            check(m.photos==null||Array.isArray(m.photos)&&m.photos.length<=6&&m.photos.every(v=>v==='./web/first-smile.jpg'||text(v)&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(v)));
             check(m.note==null||text(m.note));
             check(m.months==null||Number.isInteger(m.months));
         }
