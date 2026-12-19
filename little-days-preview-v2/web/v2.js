@@ -1625,18 +1625,19 @@ function handleMeasureClick(e){
 $('homeGrowth').onclick=handleMeasureClick;
 window.editMeasurement=r=>showMeasurement(metrics.find(m=>m.key===r.metric),dateKey(r.at),true);
 $('milestonesView').insertAdjacentHTML('afterbegin',`
-    <div class="heading"><h2>成长</h2><button id="addDay">${icon('plus')}添加大日子</button></div>
+    <div class="heading"><div><h1 id="growthTitle">成长</h1><small id="growthAge"></small></div><button id="addDay">${icon('plus')}添加</button></div>
     <button id="returnGrowth">${icon('back')}成长</button>
-    <div id="appointments"><h3>大日子</h3><button id="allDays">全部事项 ›</button></div>`);
+    <div id="appointments"><h3>近期安排</h3><button id="allDays">全部安排 ›</button></div><div id="growthHub"></div>`);
 $('milestonesView').insertAdjacentHTML('beforeend',`
-    <section id="development"><h3>成长瞬间</h3><div class="panel moments">${picture('baby')}<div><b>第一次对妈妈笑</b><small>${dayAt(-4)} · 午睡醒来，笑得眼睛都弯了。</small></div></div></section>`);
-function fullList(on){
+    <section id="development" hidden><h3>成长瞬间</h3><div class="panel moments">${picture('baby')}<div><b>第一次对妈妈笑</b><small>${dayAt(-4)} · 午睡醒来，笑得眼睛都弯了。</small></div></div></section>`);
+function fullList(on,key='all'){
     $('milestonesView').classList.toggle('full',on);
-    if(!on)one('#milestoneFilters button')?.click();
+    milestones.list(key);
     one('.diary-content').scrollTop=0;window.scrollTo(0,0);
 }
 $('allDays').onclick=()=>fullList(true);
 $('returnGrowth').onclick=()=>fullList(false);
+window.openGrowthList=k=>fullList(true,k);
 $('addDay').onclick=()=>$('newMilestone').click();
 
 // Personal identity and feedback stay one tap away. Preferences are one level deeper.
@@ -2299,6 +2300,7 @@ const openImport=diaryTransfer({
     }
 });
 if(location.hash==='#settings')openPreferences();
+if(location.hash==='#milestones')$('navMilestones').click();
 if(location.hash==='#growth')showMeasurement(metrics[1],selectedDate);
 if(location.hash==='#trends')$('week').click();
 if(location.hash==='#custom')manageRoutines();
