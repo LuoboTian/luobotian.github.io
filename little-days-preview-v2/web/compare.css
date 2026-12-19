@@ -365,3 +365,64 @@ html.night{
 #preferences .pref-row :is(span,select){margin-left:auto;color:var(--muted);font:inherit;font-size:.94rem}
 #preferences .pref-row select{min-height:44px;text-align:right;color:var(--green)}
 #preferences .pref-row i{color:var(--muted)}
+
+/* Baby switcher and isolated demo scenes */
+#sceneMenu{border:0;background:var(--green-light);color:var(--green);font-size:.74rem;padding:7px 9px;white-space:nowrap;position:relative;inset:auto}
+#sceneMenu::before{content:'';position:absolute;inset:-8px 0}
+#childTabs:empty,#otherTimers:empty,#familyChildren:empty,#myBaby[hidden],.twins>.identity,.twins>.avatar{display:none}
+.baby.twins{gap:7px;align-items:center;margin:10px 0}
+.twins #night{margin:0;width:34px}
+#childTabs{display:flex;gap:6px;flex:1;min-width:0}
+#childTabs button,#otherTimers button,#entryOwner,#ownerChoice,#pickScene,#scenes button{
+    display:flex;align-items:center;gap:6px;background:transparent;color:var(--ink);font:inherit;border:0;text-align:left;padding:0
+}
+#childTabs button{flex:1;min-width:0;position:relative;padding:6px;border-radius:18px;min-height:58px;background:var(--white);border:1.5px solid transparent}
+#childTabs button[aria-pressed=true],#scenes button[aria-pressed=true]{background:var(--green-light);border-color:var(--green);color:var(--green)}
+#childTabs img,#familyChildren img,#scenes img,#otherTimers img,#entryOwner img,#ownerChoice img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
+#childTabs span{min-width:0}
+#childTabs b,#childTabs small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#childTabs b{font-size:1rem}
+#childTabs small{margin-top:2px;font-size:.7rem;color:var(--muted)}
+#childTabs .line{position:absolute;left:28px;bottom:6px;background:var(--green);color:var(--paper);border-radius:50%;width:16px;height:16px;padding:2px;stroke-width:3}
+#childTabs [aria-pressed=false] .line,#scenes [aria-pressed=false] .line{visibility:hidden}
+#otherTimers{flex:none;margin:0 0 9px}
+#otherTimers button{width:100%;min-height:44px;padding:6px 12px 6px 9px;background:var(--white);border-radius:15px;font-size:.9rem}
+#otherTimers img,#entryOwner img,#ownerChoice img{height:26px;width:26px}
+#otherTimers b,#entryOwner b,#familyChildren b{max-width:36%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#otherTimers button>span{margin-left:auto;display:flex;flex-wrap:wrap;gap:3px 12px;justify-content:end;color:var(--green);font-size:.85rem;font-variant-numeric:tabular-nums}
+#otherTimers i{font-style:normal;color:var(--muted)}
+#personal h3:has(#pickScene){display:flex;align-items:center;margin:5px 8px 0}
+#personal #pickScene{margin-left:auto;color:var(--green);min-height:44px;font-size:.85rem}
+#familyChildren:not(:empty)+button+#family{border-top:1px solid var(--line)}
+#familyChildren b{font-weight:550}
+#scenes button,#ownerChoice{width:100%;padding:10px;border-radius:16px;background:var(--white);border:1.5px solid transparent;margin:8px 0;overflow-wrap:anywhere}
+#scenes button span{display:flex;width:60px}
+#scenes img+img{margin-left:-12px}
+#scenes .line{margin-left:auto}
+#scenes label{display:flex;gap:7px;align-items:center;min-height:46px;font-size:.9rem}
+#scenes input{accent-color:var(--green);width:19px;height:19px}
+#scenes small{display:block;text-align:center;color:var(--muted)}
+#formBody #entryOwner{margin:0 0 8px;min-height:44px;padding:4px 10px 4px 7px;border-radius:14px;background:var(--green-light);font-size:.9rem;color:var(--green);max-width:100%}
+#entryOwner b{max-width:12em}
+#ownerChoice{color:var(--green)}
+.diary-content:has(#milestonesView.active) .baby.twins{display:flex}
+@media(max-width:370px){
+    .twins #sceneMenu{padding:6px 4px;font-size:.7rem}
+    .baby.twins{gap:3px}
+    #childTabs{gap:4px}
+    #childTabs button{gap:4px;padding:5px}
+    #childTabs img{width:29px;height:29px}
+    #childTabs .line{left:22px}
+    #childTabs small{font-size:10px}
+}
+
+#otherTimers button>span>span{white-space:nowrap}
+#otherTimers time{font-weight:600}
+#otherTimers button>span{min-width:0}
+#otherTimers button>span>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#childTabs small{font-size:11px}
+#entryOwner:disabled{opacity:1}
+#scenes #copyCurrent{min-height:44px;border:none;color:var(--green);font-size:.9rem;justify-content:center}
+#formBody:has(#entryOwner) .entryFields:empty{display:none}
+#familyChildren .pref-row small{white-space:nowrap}
+#otherTimers button:active,#childTabs button:active{opacity:.75}
