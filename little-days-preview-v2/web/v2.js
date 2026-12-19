@@ -176,27 +176,207 @@ function chooseFeed(){
         saveSettings();renderHistory();manageRoutines();
     };
 }
-function quickBottle(k){
-    const memory=k==='expressed'?'lastExpressedMl':'lastMl';
-    const last=Number(recall(memory))||records.filter(r=>matches(k,r)&&r.amount).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]?.amount||90;
-    sheet('记录'+label[k],`<form id="bottleForm"><div class="volume">
+// Keep the original form controls as the source of truth for validation and saving.
+function entryCard(k,previous,title=label[k]){
+    const body=$('formBody');
+    const form=body.querySelector('form')||body;
+    const anchor=form.querySelector('.save');
+    const group=document.createElement('div');
+    group.className='entryFields';
+    form.insertBefore(group,anchor);
+    const clock=document.createElement('div');
+    clock.className='entryClock';
+    form.insertBefore(clock,anchor);
+    for(const field of form.querySelectorAll(':scope > .amountPicker,:scope > .field,:scope > .sleep-total,:scope > label,:scope > .volume,:scope > .sizes')){
+        const isTime=field.matches('.sleep-total')||field.querySelector('input[type=datetime-local],input[type=date]');
+        (isTime?clock:group).append(field);
+    }
+    for(const input of clock.querySelectorAll('input[type=datetime-local]'))inlineTime(input);
+    const volume=$('ml')||$('amount');
+    if(volume)bindVolume(volume);
+    if($('feedEnd')){
+        const elapsed=document.createElement('div');
+        elapsed.className='entryDuration';
+        clock.append(elapsed);
+        function update(){
+            const mins=($('feedEnd').valueAsNumber-$('eventTime').valueAsNumber)/60000;
+            elapsed.textContent=mins>0?'持续时长　'+span(mins):'';
+        }
+        clock.addEventListener('input',update);
+        update();
+    }
+    if($('feedSide')){
+        const side=$('feedSide');
+        side.hidden=true;
+        const buttons=document.createElement('div');
+        buttons.className='chips';
+        side.after(buttons);
+        for(const option of side.options){
+            const b=document.createElement('button');
+            b.className='chip';b.type='button';b.textContent=option.textContent;
+            b.onclick=()=>{
+                side.value=option.value;
+                [...buttons.children].forEach(el=>el.setAttribute('aria-pressed',el===b));
+            };
+            buttons.append(b);
+            if(side.value===option.value)b.setAttribute('aria-pressed','true');
+        }
+    }
+    function heading(){
+        let name=title;
+        if($('feedSide')){
+            name=selected('method');
+            k=feedKeys.find(key=>label[key]===name);
+        }else if(body.querySelector('[data-group=detail]')){
+            name=selected('detail');
+            k=name==='小便'?'pee':'stool';
+            if(!label[k]||name!==label[k])name='尿布';
+        }
+        const style=theme(k);
+        group.style.cssText=style.css;
+        const badge=document.createElement('span');
+        badge.style.cssText=style.css;
+        badge.innerHTML=art[style.symbol]?picture(style.symbol):icon(paths[k]?k:'edit');
+        $('formTitle').replaceChildren(badge,name);
+    }
+    heading();
+    group.addEventListener('methodchange',heading);
+    group.addEventListener('click',e=>{if(e.target.matches('[data-group=detail]'))heading();});
+    if(!$('multiForm')){
+        anchor.insertAdjacentHTML('beforebegin','<details class="entryNote"><summary>添加备注</summary><textarea rows="2" id="entryNote" aria-label="备注" placeholder="写点备注…"></textarea></details>');
+        const note=$('entryNote');
+        note.value=previous?.note||'';
+        note.parentElement.open=!!note.value;
+        const updateLabel=()=>note.previousElementSibling.textContent=note.parentElement.open?'备注':note.value?'查看备注':'添加备注';
+        note.parentElement.ontoggle=updateLabel;
+        updateLabel();
+    }
+    anchor.textContent=previous?'保存修改':anchor.textContent.startsWith('结束')?'结束并保存':'保存记录';
+}
+function inlineTime(input){
+    const field=input.parentElement;
+    const label=field.querySelector('label');
+    const trigger=document.createElement('button');
+    trigger.type='button';trigger.className='entryTime';
+    trigger.id=input.id+'Button';
+    label.htmlFor=trigger.id;
+    label.textContent=label.textContent.replace('（可选）','');
+    trigger.disabled=input.disabled;
+    trigger.setAttribute('aria-expanded','false');
+    input.after(trigger);
+    input.hidden=true;
+    input.oninvalid=e=>{
+        e.preventDefault();showToast(input.validationMessage||'请检查记录时间');trigger.focus();
+    };
+    const refresh=()=>{
+        const [day,time]=input.value.split('T');
+        trigger.textContent=day?shortDay(day)+'  '+time:'选填';
+    };
+    refresh();
+    input.addEventListener('input',refresh);
+    const close=()=>{
+        $('entryWheels')?.remove();
+        one('.entryTime[aria-expanded=true]')?.setAttribute('aria-expanded','false');
+    };
+    trigger.onclick=()=>{
+        const opened=trigger.getAttribute('aria-expanded')==='true';
+        close();
+        if(opened)return;
+        trigger.setAttribute('aria-expanded','true');
+        const panel=document.createElement('div');
+        panel.id='entryWheels';
+        panel.innerHTML='<div class="wheelTrack"></div><div class="wheelActions"><button type="button">现在</button><button type="button">完成</button></div>';
+        field.after(panel);
+        const actions=panel.lastChild;
+        const commit=value=>{
+            input.value=value;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+        };
+        actions.firstChild.onclick=()=>{commit(localMinute(now()));close();};
+
+        if(input.id==='feedEnd'){
+            const clear=document.createElement('button');
+            clear.type='button';clear.textContent='清除';
+            clear.onclick=()=>{commit('');close();};
+            actions.prepend(clear);
+        }
+        const base=input.value||$('eventTime')?.value||localMinute(now());
+        const parts=base.split(/[T:]/);
+        const oldest=[profile.birthDate,parts[0],dayAt(-90)].filter(Boolean).sort()[0];
+        const days=Math.round((Date.parse(dayAt(0))-Date.parse(oldest))/86400000);
+        const dates=Array.from({length:days+1},(_,i)=>dayAt(i-days));
+        const range=n=>Array.from({length:n},(_,i)=>String(i).padStart(2,'0'));
+        function write(){commit(parts[0]+'T'+parts[1]+':'+parts[2]);}
+        [dates,range(24),range(60)].forEach((items,i)=>{
+            const wheel=document.createElement('div');
+            wheel.className='timeWheel';
+            wheel.tabIndex=0;
+            wheel.setAttribute('role','spinbutton');
+            wheel.setAttribute('aria-label',['日期','小时','分钟'][i]);
+            wheel.setAttribute('aria-valuemin',0);
+            wheel.setAttribute('aria-valuemax',items.length-1);
+            const names=items.map(v=>i?v:shortDay(v));
+            wheel.innerHTML=names.map(v=>'<div>'+v+'</div>').join('');
+            panel.firstChild.append(wheel);
+            let index=Math.max(0,items.indexOf(parts[i]));
+            const size=wheel.firstChild.offsetHeight;
+            function mark(next){
+                wheel.children[index].classList.remove('current');
+                index=next;
+                wheel.children[index].classList.add('current');
+                wheel.setAttribute('aria-valuenow',index);
+                wheel.setAttribute('aria-valuetext',names[index]);
+            }
+            mark(index);
+            wheel.scrollTop=index*size;
+            wheel.onscroll=()=>{
+                if(!wheel.isConnected)return;
+                const next=Math.max(0,Math.min(items.length-1,Math.round(wheel.scrollTop/size)));
+                if(next===index)return;
+                mark(next);parts[i]=items[index];write();
+            };
+            wheel.onclick=e=>{
+                if(e.target.parentElement===wheel)wheel.scrollTop=e.target.offsetTop-wheel.firstChild.offsetTop;
+            };
+            wheel.onkeydown=e=>{
+                if(['ArrowUp','ArrowDown'].includes(e.key)){
+                    e.preventDefault();wheel.scrollTop+=e.key==='ArrowUp'?-size:size;
+                }
+            };
+        });
+        actions.lastChild.onclick=()=>{write();close();trigger.focus();};
+        panel.scrollIntoView({block:'nearest'});
+    };
+}
+window.entryCard=entryCard;
+function volumePicker(id){
+    return `<div class="volume">
         <button type="button" data-step="-10" aria-label="减少10毫升">−</button>
-        <label><input id="ml" aria-label="奶量（毫升）" inputmode="numeric" type="number" min="1" required value="${last}"> ml</label>
+        <label><input id="${id}" aria-label="奶量（毫升）" type="number" ${id==='ml'?'min="1" required inputmode="numeric"':'min="0" step="any" placeholder="选填" inputmode="decimal"'}> ml</label>
         <button type="button" data-step="10" aria-label="增加10毫升">＋</button></div>
-        <div class="sizes">${[60,90,120,150].map(n=>`<button type="button" data-ml="${n}">${n} ml</button>`).join('')}</div>
-        <p class="hint">上次使用 ${last} ml · 可直接输入奶量</p>
-        ${timeField(entryDate(),'bottleTime','喂养时间')}<button class="save">确认记录</button></form>`);
-    const ml=$('ml'),time=$('bottleTime');
-    time.max=localMinute(now());time.required=true;
+        <div class="sizes">${[60,90,120,150].map(n=>`<button type="button" data-ml="${n}">${n} ml</button>`).join('')}</div>`;
+}
+window.volumePicker=volumePicker;
+function bindVolume(ml){
     const highlight=()=>document.querySelectorAll('[data-ml]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ml===ml.value));
     ml.oninput=highlight;highlight();
     document.querySelectorAll('[data-step],[data-ml]').forEach(b=>b.onclick=()=>{
         ml.value=b.dataset.ml||Math.max(1,Number(ml.value)+Number(b.dataset.step));highlight();
     });
+}
+function quickBottle(k){
+    const memory=k==='expressed'?'lastExpressedMl':'lastMl';
+    const last=Number(recall(memory))||records.filter(r=>matches(k,r)&&r.amount).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0]?.amount||90;
+    sheet('记录'+label[k],`<form id="bottleForm">${volumePicker('ml')}        <p class="hint">上次使用 ${last} ml · 可直接输入奶量</p>
+        ${timeField(entryDate(),'bottleTime','喂养时间')}<button class="save">确认记录</button></form>`);
+    $('ml').value=last;
+    entryCard(k);
+    const ml=$('ml'),time=$('bottleTime');
+    time.max=localMinute(now());time.required=true;
     $('bottleForm').onsubmit=e=>{
         e.preventDefault();
         const at=new Date(time.value).toISOString();
-        records.push({id:crypto.randomUUID(),type:'feed',method:'奶瓶',milk:k==='expressed'?'母乳':'配方奶',amount:Number(ml.value),at});
+        records.push({id:crypto.randomUUID(),type:'feed',method:'奶瓶',milk:k==='expressed'?'母乳':'配方奶',amount:Number(ml.value),note:entryNote(),at});
         remember(memory,ml.value);closeSheet();persist();selectDate(dateKey(at));showToast('已记录'+label[k]+' '+ml.value+' ml');window.previewSaved(records.at(-1));
     };
 }
@@ -309,7 +489,7 @@ function applyCard(k){
         else {
             openForm('diaper');
             for(const button of document.querySelectorAll('[data-group="detail"]')){
-                if(button.textContent===label[k])pick(button);
+                if(button.textContent===label[k])button.click();
             }
         }
         return;
@@ -764,7 +944,6 @@ function logRoutine(item,existing){
     const mins=started?Math.max(1,Math.round((Date.now()-Date.parse(started))/60000)):previous?.minutes;
     const canStart=method==='timer'&&!previous&&!started&&selectedDate===dayAt(0);
     sheet(previous?'修改记录':started?'结束计时':method==='timer'?'记录时长':'添加记录',`<form id="routineLog">
-        <div class="routine-summary">${picture(theme(item.id).symbol||item.symbol)}<b>${escapeHtml(previous?.detail||item.name)}</b></div>
         ${previous&&item.daily?'<p class="hint">这一天已记录过，保存只会修改原记录。</p>':''}
         ${timeField(start,'actualAt',method==='timer'?'开始时间':'实际完成时间')}
         ${method==='timer'?`<div class="field"><label for="routineMinutes">时长（分钟）</label><input id="routineMinutes" required min="1" type="number" inputmode="numeric" value="${mins??''}" placeholder="手动填写时长"></div>
@@ -773,6 +952,7 @@ function logRoutine(item,existing){
         <button class="save">${previous?'保存修改':'确认记录'}</button>
         ${previous?'<button type="button" id="deleteRoutineLog">删除这条记录</button>':''}
     </form>`);
+    entryCard(item.id,previous,previous?.detail||item.name);
     if(canStart)$('startRoutine').onclick=()=>{
         localStorage.setItem(timerKey,now().toISOString());closeSheet();renderHistory();
     };
@@ -786,7 +966,7 @@ function logRoutine(item,existing){
             time.setCustomValidity('所选日期已有记录，请在时间轴修改');time.reportValidity();return;
         }
         const record=previous||{id:crypto.randomUUID(),type:'routine',routineId:item.id,detail:item.name,symbol:theme(item.id).symbol,daily:item.daily};
-        record.at=at;record.method=method;
+        record.at=at;record.method=method;record.note=entryNote();
         if(method==='timer')record.minutes=$('routineMinutes').valueAsNumber;
         if(method==='value')Object.assign(record,{value:$('routineValue').valueAsNumber,unit});
         if(!previous)records.push(record);
@@ -810,7 +990,7 @@ function backTo(action){
 function openPickerItem(k,back=routineMenu){
     const measure=metrics.find(m=>m.key===k);
     if(k==='batch')return multiMeasure(selectedDate,true);
-    else if(measure)showMeasurement(measure,selectedDate);
+    else if(measure)showMeasurement(measure,selectedDate,true);
     else if(routines.has(k))logRoutine(routines.get(k));
     else if(isBottle(k))quickBottle(k);
     else if(k==='feed'){openForm('feed');setFeedMethod('母乳亲喂');}
@@ -818,7 +998,7 @@ function openPickerItem(k,back=routineMenu){
     else{
         openForm('diaper');
         const choice=[...document.querySelectorAll('[data-group=detail]')].find(b=>b.textContent===label[k]);
-        if(choice)pick(choice);
+        if(choice)choice.click();
     }
     backTo(back);
 }
@@ -1229,6 +1409,7 @@ function multiMeasure(day,fromPicker=false){
         }).join('')}
         <p class="hint">可只填本次测量的项目。同一天已有数据会回填，留空保留原记录。</p>
         <button class="save">保存测量</button></form>`);
+    entryCard('height',null,'一起测量');
     if(fromPicker)backTo(routineMenu);
     $('multiDate').onchange=e=>{if(e.target.value&&e.target.validity.valid)multiMeasure(e.target.value,fromPicker);};
     $('multiForm').onsubmit=e=>{
@@ -1318,22 +1499,39 @@ function showMeasurement(m,day,quick=false){
     const series=measurements(m);
     const existing=series.find(r=>dateKey(r.at)===day);
     const last=series.at(-1);
-    sheet(quick?(existing?'修改':'记录')+m.name:m.name+'详情',`<div class="measurement">
-        ${quick?`<p class="hint">${existing?'当天已有记录，保存后将更新原值':last?'最近测量 · '+shortDay(dateKey(last.at))+'　'+last.value+' '+m.unit:'首次测量'}</p>`:`
-        <div class="panel"><div class="last-size">最近测量 <b>${last?last.value+' '+m.unit:'—'}</b></div>
-        <div class="growth-curve">${growthCurve(m,series,day)}</div></div>`}
+    if(!quick){
+        sheet(m.name+'详情',`<div class="measurement">
+            <div class="panel"><div class="last-size">最近测量 <b>${last?last.value+' '+m.unit:'—'}</b></div>
+            <div class="growth-curve">${growthCurve(m,series,day)}</div></div>
+            <button id="editMeasureDay" class="save">${existing?'修改':'记录'}${m.name}</button>
+            <h3>历史记录 <small>${series.length} 次</small></h3>
+            ${series.reverse().map(r=>`<button class="measure-history" data-date="${dateKey(r.at)}">${dateKey(r.at)}<b>${r.value} ${m.unit}</b> ›</button>`).join('')}
+            </div>`);
+        const edit=date=>{
+            showMeasurement(m,date,true);
+            backTo(()=>showMeasurement(m,day));
+        };
+        $('editMeasureDay').onclick=()=>edit(day);
+        document.querySelectorAll('.measure-history').forEach(btn=>btn.onclick=()=>edit(btn.dataset.date));
+        return;
+    }
+    sheet(m.name,`<div class="measurement">
+        <p class="hint">${existing?'当天已有记录，保存后将更新原值':last?'最近测量 · '+shortDay(dateKey(last.at))+'　'+last.value+' '+m.unit:'首次测量'}</p>
         <form id="measureForm">
             <label>测量日期<input type="date" id="measureDay" required max="${dayAt(0)}" value="${day}"></label>
             <label>${m.key==='height'?'身长（卧位）':m.name}<input id="measureValue" type="number" inputmode="decimal" required step="0.01" min="0.01" placeholder="填写实测值" value="${existing?.value??''}">${m.unit}</label>
             <button class="save">${existing?'保存修改':'记录'+m.name}</button>
             ${existing?'<button type="button" id="removeMeasure">删除当天测量</button>':''}
         </form>
-        ${quick?'':`<h3>历史记录 <small>${series.length} 次</small></h3>
-        ${series.reverse().map(r=>`<button class="measure-history" data-date="${dateKey(r.at)}">${dateKey(r.at)}<b>${r.value} ${m.unit}</b> ›</button>`).join('')}`}
         </div>`);
+    entryCard(m.key,existing,m.name);
     const date=$('measureDay');
-    date.onchange=()=>{if(date.value&&date.validity.valid)showMeasurement(m,date.value,quick);};
-    document.querySelectorAll('.measure-history').forEach(btn=>btn.onclick=()=>showMeasurement(m,btn.dataset.date));
+    date.onchange=()=>{
+        if(!date.value||!date.validity.valid)return;
+        const returnAction=one('.sheetBack')?.onclick;
+        showMeasurement(m,date.value,true);
+        if(returnAction)backTo(returnAction);
+    };
     function finish(message){
         closeSheet();persist();
         if($('recordsView').classList.contains('active')&&selectedDate!==day)selectDate(day);
@@ -1344,6 +1542,7 @@ function showMeasurement(m,day,quick=false){
         if(date.value!==day)return showMeasurement(m,date.value,quick);
         const value=$('measureValue').valueAsNumber;
         const saved=saveReading(m,day,value);
+        saved.note=entryNote();
         finish('已更新'+m.name);if(!existing)window.previewSaved(saved);
     };
     if(existing)$('removeMeasure').onclick=()=>{
@@ -1358,7 +1557,7 @@ function handleMeasureClick(e){
     return true;
 }
 $('homeGrowth').onclick=handleMeasureClick;
-window.editMeasurement=r=>showMeasurement(metrics.find(m=>m.key===r.metric),dateKey(r.at));
+window.editMeasurement=r=>showMeasurement(metrics.find(m=>m.key===r.metric),dateKey(r.at),true);
 $('milestonesView').insertAdjacentHTML('afterbegin',`
     <div class="heading"><h2>成长</h2><button id="addDay">${icon('plus')}添加大日子</button></div>
     <button id="returnGrowth">${icon('back')}成长</button>
