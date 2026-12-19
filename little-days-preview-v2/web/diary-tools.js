@@ -129,6 +129,8 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
             check(text(data.nickname));
         }
         data.children.forEach(d=>validateDiary(d,legacy));
+        check(data.children.some(d=>!d.profile.archived));
+        for(const d of data.children)check(d.profile.archived==null||typeof d.profile.archived==='boolean');
         if(legacy){
             const child=data.children[0];
             const bottles=child.records.filter(r=>r.type==='feed'&&r.method==='奶瓶');
