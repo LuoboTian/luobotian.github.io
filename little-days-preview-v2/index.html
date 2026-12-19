@@ -256,11 +256,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=25"><link rel="stylesheet" href="./web/compare.css?compare=25"><link rel="stylesheet" href="./web/diary-tools.css?v=25"><link rel="stylesheet" href="./web/growth.css?v=28"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=25"><link rel="stylesheet" href="./web/compare.css?compare=25"><link rel="stylesheet" href="./web/diary-tools.css?v=25"><link rel="stylesheet" href="./web/growth.css?v=29"><link rel="stylesheet" href="./web/polish.css?v=29"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
-<div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.8</button></div>
+<div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><span id="babyAge" hidden></span></p></div>
+<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.9</button></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -285,7 +285,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 </section>
 <section id="milestonesView" class="page" aria-labelledby="milestoneTitle">
   <header class="ms-header">
-    <h2 id="milestoneTitle">全部安排</h2><span>演示</span>
+    <h2 id="milestoneTitle">全部安排</h2>
     <button id="newMilestone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>添加</button>
   </header>
   <button id="planShortcut">按生日选择体检和疫苗计划 ›</button>
@@ -351,7 +351,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 </div>
 <div id="storyPrompts"></div>
 <textarea id="storyNote" placeholder="写下当时的小细节…" maxlength="500" aria-label="文字"></textarea>
-<div id="storyPhotos"></div>
+<div id="storyPhotos"></div><div id="draftHint" hidden><span></span><button type="button">清除草稿</button></div>
 <div class="editActions"><button class="save" type="submit">保存</button><button type="button" id="removeStory">删除这条足迹</button></div>
 </form></dialog>
 <dialog id="photoViewer" aria-label="查看照片"><button aria-label="关闭">×</button><div id="photoStrip"></div><output></output></dialog>
@@ -359,10 +359,10 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 <header><h2 id="filesHeading">附件</h2><button type="button" data-close aria-label="关闭">×</button></header>
 <p id="filesContext"></p><div id="fileDraft"></div><div class="editActions"><button class="save" id="saveFiles">保存</button></div></dialog>
 <dialog id="growthDetail" class="ms-panel" aria-labelledby="gDetailTitle">
-<header><button data-close>关闭</button><h2 id="gDetailTitle">事项详情</h2><button id="editDetail">编辑</button></header>
+<header><h2 id="gDetailTitle">事项详情</h2><button id="editDetail">编辑</button><button data-close aria-label="关闭">×</button></header>
 <div id="detailBody"></div></dialog>
 <dialog id="milestoneMenu" class="ms-panel" aria-labelledby="menuHeading">
-  <header><h2 id="menuHeading">添加成长记录</h2><button data-close>取消</button></header>
+  <header><h2 id="menuHeading">添加成长记录</h2><button data-close aria-label="关闭">×</button></header>
   <div class="ms-options">
     <button id="writeStory"><b>记录成长瞬间</b><small>写下第一次，留住照片和当时的月龄</small></button>
     <button id="writeMilestone"><b>新增安排</b><small>预约体检、接种、复诊或其他活动</small></button>
@@ -464,7 +464,7 @@ function editProfile(key){
         updateBabyIdentity();
         editor.close();
     };
-    editor.showModal();
+    editor.showModal();watchEditor(editor);
     input.focus();
 }
 const avatarKey = 'little-days-baby-avatar';
@@ -595,7 +595,7 @@ async function choosePhoto(input) {
     } catch { showToast('照片无法读取，请选择其他图片'); }
     finally { URL.revokeObjectURL(url); input.value = ''; }
 }
-let showMonths=false;
+
 function ageLabels(birthDate, today=dateKey(now())){
     if(!birthDate || birthDate>today) return null;
     const birth=new Date(birthDate+'T00:00:00Z'), end=new Date(today+'T00:00:00Z');
@@ -611,12 +611,18 @@ function renderBabyAge(){
     const age=document.getElementById('babyAge');
     document.getElementById('setBirthDate').hidden=!!labels;
     age.hidden=!labels;
-    age.textContent=labels ? labels[Number(showMonths)] : '';
-    age.title=showMonths?'切换到出生天数':'切换到年月龄';
+    age.textContent=ageSummary(profile.birthDate);
 }
-function toggleAge(){
-    showMonths=!showMonths;
-    renderBabyAge();
+function ageSummary(birth,today=dateKey(now())){
+    const labels=ageLabels(birth,today);
+    if(!labels)return '';
+    const [y,m,d]=birth.split('-').map(Number),[ty,tm,td]=today.split('-').map(Number);
+    let months=(ty-y)*12+tm-m;
+    if(td<Math.min(d,new Date(Date.UTC(ty,tm,0)).getUTCDate()))months--;
+    const anniversary=Date.UTC(y,m-1+months,Math.min(d,new Date(Date.UTC(y,m+months,0)).getUTCDate()));
+    const days=(Date.parse(today)-anniversary)/86400000;
+    const age=(months>=12?Math.floor(months/12)+'岁':'')+(months%12?months%12+'个月':'')+(days||!months?days+'天':'');
+    return age+' · '+labels[0].replace('已出生 ','出生第').replace(' 天','天');
 }
 function updateBabyIdentity(){
     const name=(profile.name||'宝宝').trim()||'宝宝';
@@ -882,7 +888,7 @@ function chooseCalendarDay(day,confirm=false){
         try{localStorage.setItem(PROFILE_KEY,JSON.stringify(next));}
         catch{showToast('生日保存失败，请检查存储空间');return;}
         profile=next;
-        showMonths=false;
+
         fillSettings();
         updateBabyIdentity();
     }else if(milestoneCalendar){
@@ -949,8 +955,10 @@ function shiftDate(days){
     selectDate(dateKey(date));
 }
 function selectDate(value){
-    document.getElementById("dayScroll").scrollTop=0;
-    document.getElementById("historyContent").scrollTop=0;
+    if(value!==selectedDate){
+        document.getElementById('dayScroll').scrollTop=0;
+        document.getElementById('historyContent').scrollTop=0;
+    }
     selectedDate=value||dateKey(now());
     const day=new Date(selectedDate+'T12:00:00');
     const today=selectedDate===dateKey(now());
@@ -1330,9 +1338,10 @@ function writeDiaryValues(values, failureMessage){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showToast(s){if(window.twinName && /记录|已开始|已保存|已完成|已更新|喂养已结束/.test(s))s=window.twinName+' · '+s;let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2200)}
 load();</script>
-<script src="./web/growth.js?v=28"></script>
-<script src="./web/milestones.js?compare=28"></script>
+<script src="./web/edit-guard.js?v=29"></script>
+<script src="./web/growth.js?v=29"></script>
+<script src="./web/milestones.js?compare=29"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/diary-tools.js?v=28"></script>
-<script src="./web/v2.js?compare=28"></script>
+<script src="./web/diary-tools.js?v=29"></script>
+<script src="./web/v2.js?compare=29"></script>
 </body></html>

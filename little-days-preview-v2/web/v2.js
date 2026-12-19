@@ -38,7 +38,7 @@ renderAvatar('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(picture('bab
 $('previewVersion').textContent=one('.version').textContent;
 let currentChild=0,twins=false,viewChild='all';
 const children=[];
-const childKey=key=>currentChild?'twin-'+key:key;
+const childKey=key=>profile.previewId?profile.previewId+'-'+key:currentChild?'twin-'+key:key;
 const preferenceKey=key=>storage+(['layout','lastMl','lastExpressedMl'].includes(key)?childKey(key):key);
 $('sceneMenu').textContent='演示 ⌄';
 const samples = [
@@ -80,6 +80,7 @@ function sheet(title,html){
     $('toast').classList.remove('show');
     $('formTitle').textContent=twins&&(['记录管理','首页布局','喂养方式','新增记录','数据趋势'].includes(title)||title.endsWith('详情'))?profile.name+' · '+title:title;
     $('formBody').innerHTML=html;
+    watchEditor($('formBody'));
     $('backdrop').classList.add('show');
     one('.sheet').scrollTop=0;
 }
@@ -194,6 +195,7 @@ function chooseFeed(){
 function entryCard(k,previous,title=label[k]){
     const body=$('formBody');
     const form=body.querySelector('form')||body;
+    watchEditor(body);
     const anchor=form.querySelector('.save');
     const group=document.createElement('div');
     group.className='entryFields';
@@ -580,7 +582,7 @@ function routineRow(item){
     const entries=routineEntries(item);
     const done=item.daily&&entries.length>0;
     const day=selectedDate===dayAt(0)?'今天':'当天';
-    const caption=item.daily?(done?day+' '+hm(entries[0].at)+' 已完成':day+'还未完成'+(item.time?' · 计划 '+item.time:'')):
+    const caption=item.daily?(done?day+' '+hm(entries[0].at)+' 已完成':'待完成'+(item.time?' · 计划 '+item.time:'')):
         entries.length?'已记 '+entries.length+' 次 · '+hm(entries[0].at):schedule(item);
     const latest=entries[0];
     const extra=latest?.value!=null?latest.value+' '+escapeHtml(latest.unit):latest?.minutes?span(latest.minutes):'';
@@ -1363,11 +1365,12 @@ window.updatePreviewCards=rows=>{
         const minutes=last?Math.max(0,Math.floor((Date.now()-Date.parse(last.at)-(['sleep','tummy'].includes(k)?countedDuration(last):0))/60000)):0;
         const elapsed=minutes?span(minutes)+'前':'刚刚';
         const caption=!last?'暂无记录':!today?'最后一次 '+hm(last.at):
-            k==='sleep'?(minutes?'上次醒来 '+span(minutes)+'前':'刚醒来'):
-            k==='tummy'?elapsed+'结束':minutes?'上次 '+elapsed:'刚刚记录';
+            k==='sleep'?(minutes?'醒来 '+span(minutes):'刚醒来'):
+            k==='tummy'?'上次结束 '+elapsed:minutes?'上次 '+elapsed:'刚刚记录';
         const sum=k==='sleep'||k==='tummy'?span(duration(list)).replace('小时','时'):
             isBottle(k)?list.reduce((s,x)=>s+(x.record.amount||0),0)+' ml':list.length+' 次';
-        const lastCaption=k==='feed'&&last?.side?caption+' · '+last.side:caption;
+        const lastCaption=last&&today&&k==='feed'&&last.side?'上次'+escapeHtml(last.side)+' · '+elapsed:
+            last&&today&&isBottle(k)&&last.amount?'上次 '+last.amount+' ml · '+elapsed:caption;
         const extra=k==='sleep'?' · 入睡 '+list.filter(x=>!x.record.continued).length+' 次':k==='tummy'?' · '+list.length+' 次':'';
         const detail=k==='sleep'?(today?'今日':'当日')+sum+extra.replaceAll(' ',''):(today?'今日 ':'当日 ')+sum+extra;
         const action=!today?'补记':timer?(k==='sleep'?'醒来':'结束'):timed.includes(k)?'开始':isBottle(k)?'记录':'记一次';
@@ -1630,8 +1633,8 @@ function handleMeasureClick(e){
 $('homeGrowth').onclick=handleMeasureClick;
 window.editMeasurement=r=>showMeasurement(metrics.find(m=>m.key===r.metric),dateKey(r.at),true);
 $('milestonesView').insertAdjacentHTML('afterbegin',`
-    <div class="heading"><div><h1 id="growthTitle">成长</h1><small id="growthAge"></small></div><button id="addDay">${icon('plus')}添加</button></div>
-    <button id="returnGrowth">${icon('back')}成长</button>
+    <div class="heading"><div class="avatar" id="growthAvatar" data-avatar></div><div><h1 id="growthTitle">成长</h1><small id="growthAge"></small></div><button id="addDay">${icon('plus')}添加</button></div>
+    <header id="growthNav"><button id="returnGrowth">${icon('back')}成长</button></header>
     <div id="appointments"><h3>近期安排</h3><button id="allDays">全部安排 ›</button></div><div id="growthHub"></div>`);
 $('milestonesView').insertAdjacentHTML('beforeend',`
     <section id="development" hidden><h3>成长瞬间</h3><div class="panel moments">${picture('baby')}<div><b>第一次对妈妈笑</b><small>${dayAt(-4)} · 午睡醒来，笑得眼睛都弯了。</small></div></div></section>`);
@@ -1644,11 +1647,25 @@ window.checkupReadings={
         persist();
     }
 };
+const growthNav=$('growthNav');
+growthNav.append($('milestoneTitle'),$('newMilestone'));
+let growthPosition=0;
+window.archiveNav=()=>{
+    growthPosition=one('.diary-content').scrollTop;
+    $('milestoneTitle').textContent='健康档案';
+    $('newMilestone').innerHTML=icon('plus')+'补记';
+    $('newMilestone').onclick=()=>$('logPast').click();
+};
+const addPlan=$('newMilestone').onclick;
 function fullList(on,key='all'){
+    if(on&&!$('milestonesView').matches('.full,.archive'))growthPosition=one('.diary-content').scrollTop;
+    $('milestoneTitle').textContent='全部安排';
+    $('newMilestone').innerHTML=icon('plus')+'添加';
+    $('newMilestone').onclick=addPlan;
     $('milestonesView').classList.remove('archive');
     $('milestonesView').classList.toggle('full',on);
     milestones.list(key);
-    one('.diary-content').scrollTop=0;window.scrollTo(0,0);
+    one('.diary-content').scrollTop=on?0:growthPosition;window.scrollTo(0,0);
 }
 $('allDays').onclick=()=>fullList(true);
 $('returnGrowth').onclick=()=>fullList(false);
@@ -1664,6 +1681,7 @@ personal.innerHTML=`<div class="heading"><h2>我的</h2><button id="gear" aria-l
     <h3>我的家庭</h3>
     <div class="pref-list">
         <button class="pref-row" id="myBaby"><div class="avatar" data-avatar></div><span id="babyName"></span><i>›</i></button>
+        <button class="pref-row" id="addBaby">${icon('plus')}添加宝宝</button>
         <button class="pref-row" id="family">${icon('family')}亲友<small></small><i>›</i></button>
     </div>
     <h3>帮助与反馈</h3><div class="pref-list" id="feedback"></div>
@@ -1684,7 +1702,7 @@ settings.append(personal,prefs);
 prefs.querySelector('h2').outerHTML=`<header class="prefsTop"><button id="returnMe" aria-label="返回我的">${icon('back')}我的</button><h2 id="prefsTitle">设置</h2></header>`;
 const babyInfo=document.createElement('div');
 babyInfo.id='babyInfo';
-babyInfo.innerHTML=`<button id="fromBaby">${icon('back')}我的</button><h2>宝宝资料</h2>`;
+babyInfo.innerHTML=`<header class="prefsTop"><button id="fromBaby">${icon('back')}我的</button><h2>宝宝资料</h2></header>`;
 for(const h of [...prefs.querySelectorAll('h3')]){
     if(['头像','宝宝资料'].includes(h.textContent))babyInfo.append(h,h.nextElementSibling);
     if(h.textContent==='本机数据'){
@@ -1697,7 +1715,7 @@ $('appearance').value=recall('appearance')||'auto';
 $('appearance').onchange=e=>{remember('appearance',e.target.value);setAppearance();};
 function mine(view){
     fillSettings();
-    $('babyName').textContent=[profile.name,$('babyAge').textContent].filter(Boolean).join(' · ');
+    $('babyName').textContent=[profile.name,ageLabels(profile.birthDate)?.[0]].filter(Boolean).join(' · ');
     one('#myBaby .avatar').replaceChildren(...[...one('.baby .avatar').childNodes].map(n=>n.cloneNode(true)));
     if(view===personal)drawFamily();
     for(const el of [personal,prefs,babyInfo,familyPage])el.hidden=el!==view;
@@ -1758,6 +1776,7 @@ function kinScreen(title,back,content,action='',onAction=null){
     mine(familyPage);
     familyPage.innerHTML=`<header><button id="kinBack" aria-label="返回">${icon('back')}</button>
         <h2>${title}</h2><button id="kinAction" ${action?'':'hidden'}>${action}</button></header>${content}`;
+    if($('saveKin'))watchEditor(familyPage);
     $('kinBack').onclick=back;
     $('kinAction').onclick=onAction;
 }
@@ -1956,7 +1975,7 @@ function switchChild(id,reload=false){
     expireFeed();
     updateTimerLabel();
     selectDate(selectedDate);
-    $('dashboard').scrollTop=0;
+    if($('recordsView').classList.contains('active'))$('dashboard').scrollTop=0;
     if(!reload&&$('settingsView').classList.contains('active'))mine(personal);
 }
 function defaultPortrait(id){
@@ -2013,13 +2032,14 @@ function pairRow(id,k,item,rows,timer){
     const minutes=last?Math.max(0,Math.floor((Date.now()-Date.parse(last.at)-(['sleep','tummy'].includes(k)?countedDuration(last):0))/60000)):0;
     const agoText=minutes>=1440?Math.floor(minutes/1440)+'天前':minutes?span(minutes)+'前':'刚刚';
     let caption=!last?'暂无记录':!today?relativeTime(last,selectedDate):
-        k==='sleep'?'醒来 '+agoText:k==='feed'?agoText+(last.side?' · '+last.side:''):agoText;
+        k==='sleep'?(minutes?'醒来 '+span(minutes):'刚醒来'):
+        k==='feed'&&last.side?escapeHtml(last.side)+' · '+agoText:isBottle(k)&&last.amount?last.amount+' ml · '+agoText:agoText;
     let stat=count+' 次';
     if(item?.method==='value'&&last?.value!=null)stat=last.value+' '+escapeHtml(last.unit);
     if(isBottle(k))stat=daily.reduce((n,x)=>n+(x.record.amount||0),0)+' ml';
     if(['sleep','tummy'].includes(k))stat=span(duration(daily)).replace('小时','时');
     if(item?.daily){
-        caption=done?hm(daily.at(-1).record.at)+' 已完成':(today?'今天':'当天')+'未完成'+(item.time?' · '+item.time:'');
+        caption=done?hm(daily.at(-1).record.at)+' 已完成':'待完成'+(item.time?' · '+item.time:'');
     }
     if(item?.frequency==='rare')caption=relativeTime(last,selectedDate);
     if(metric){
@@ -2122,12 +2142,16 @@ function drawChildren(){
     window.twinName=twins?profile.name:'';
     one('.baby').classList.toggle('twins',twins);
     const all=$('recordsView').classList.contains('active')?'<button data-child="all" aria-pressed="'+combined()+'">全部</button>':'';
-    $('childTabs').innerHTML=twins?all+[0,1].map(childCard).join(''):'';
+    $('childTabs').innerHTML=twins?all+children.map((_,i)=>childCard(i)).join(''):'';
+    $('childTabs').classList.toggle('many',children.length>2);
+    const tabs=$('childTabs'),active=tabs.querySelector('[aria-pressed=true]');
+    if(active&&tabs.scrollWidth>tabs.clientWidth)tabs.scrollLeft=active.offsetLeft-tabs.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
 }
 function drawFamily(){
+    $('addBaby').hidden=!twins&&children.length>1;
     $('myBaby').hidden=twins;
-    $('familyChildren').innerHTML=twins?[0,1].map(id=>'<button class="pref-row" data-profile="'+id+'">'+portraitFor(id)+'<b>'+childName(id)+'</b><small>'+(id===currentChild?'当前宝宝':'宝宝资料')+'</small><i>›</i></button>').join(''):'';
-    $('pickScene').textContent=twins?'双胞胎演示 ⌄':'单宝宝演示 ⌄';
+    $('familyChildren').innerHTML=twins?children.map((_,id)=>'<button class="pref-row" data-profile="'+id+'">'+portraitFor(id)+'<b>'+childName(id)+'</b><small>'+(id===currentChild?'当前宝宝':'宝宝资料')+'</small><i>›</i></button>').join(''):'';
+    $('pickScene').textContent=twins?(children.some(d=>d.profile.previewId)||children.length>2?'多宝宝演示 ⌄':'双胞胎演示 ⌄'):'单宝宝演示 ⌄';
     familyCount();
 }
 function changeScene(enable,copy=true){
@@ -2135,7 +2159,7 @@ function changeScene(enable,copy=true){
     if(enable&&!children[1])children[1]=makeTwin(copy);
     twins=enable;
     const saved=recall('twinView');
-    viewChild=['0','1'].includes(saved)?Number(saved):'all';
+    viewChild=saved!=null&&children[Number(saved)]?Number(saved):'all';
     switchChild(!twins||viewChild==='all'?0:viewChild);
     renderHistory();
     drawChildren();
@@ -2146,14 +2170,15 @@ function changeScene(enable,copy=true){
     if($('settingsView').classList.contains('active'))mine(personal);
 }
 function scenePicker(){
+    const multiple=children.some(c=>c.profile.previewId)||children.length>2;
     let exists=!!children[1]||!!recall('twin-layout');
     try{exists ||= !!(importedPreview?privatePrefs:window.localStorage).getItem('twin-'+configKey);}catch{}
     sheet('切换演示场景',`<div id="scenes">
         <button data-scene="single" aria-pressed="${!twins}"><span>${portraitFor(0)}</span><b>单宝宝</b>${icon('checked')}</button>
-        <button data-scene="twins" aria-pressed="${twins}"><span>${portraitFor(0)}<img alt="" src="${defaultPortrait(1)}"></span><b>双胞胎</b>${icon('checked')}</button>
+        <button data-scene="twins" aria-pressed="${twins}"><span>${portraitFor(0)}<img alt="" src="${defaultPortrait(1)}"></span><b>${multiple?'多宝宝':'双胞胎'}</b>${icon('checked')}</button>
         ${!exists?'<label><input type="checkbox" id="copyHome" checked>为小满沿用'+childName(0)+'的事项和布局</label>':''}
-        ${twins?'<button id="copyCurrent">为'+childName(currentChild)+'沿用'+childName(1-currentChild)+'的首页布局</button>':''}
-        <p class="hint">两个宝宝分别记录、独立计时。切换场景保留本次操作，刷新后恢复演示日记。</p>
+        ${twins&&children.length===2?'<button id="copyCurrent">为'+childName(currentChild)+'沿用'+childName(1-currentChild)+'的首页布局</button>':''}
+        <p class="hint">每个宝宝分别记录、独立计时。切换场景保留本次操作，刷新后恢复演示日记。</p>
         <small>沅点 · ${$('previewVersion').textContent}</small></div>`);
     if($('copyCurrent'))$('copyCurrent').onclick=()=>{
         const other=children[1-currentChild];
@@ -2166,7 +2191,39 @@ function scenePicker(){
         if(button)changeScene(button.dataset.scene==='twins',$('copyHome')?.checked??true);
     };
 }
+function selectChild(value){
+    if($('recordsView').classList.contains('active')||viewChild!=='all'){
+        viewChild=value;
+        remember('twinView',String(viewChild));
+    }
+    if(value!=='all')switchChild(value);
+}
+let draftSpace='sample';
+window.diaryIdentity=()=>draftSpace+'-'+currentChild+'-'+(profile.previewId||'');
+function newBaby(){
+    sheet('添加宝宝',`<form id="newChildForm">
+        <div class="field"><label for="childName">宝宝昵称</label><input id="childName" maxlength="20" required placeholder="例如，小禾"></div>
+        <div class="field"><label for="childBirth">出生日期</label><input id="childBirth" type="date" required max="${dayAt(0)}"></div>
+        <div class="field"><label for="childGender">性别</label><select id="childGender"><option value="">暂不填写</option><option>女</option><option>男</option></select></div>
+        <p class="hint">新宝宝从空白日记开始，记录与计时独立。演示刷新后还原，可在设置中导出备份。</p>
+        <div class="editActions"><button class="save">添加宝宝</button></div></form>`);
+    $('newChildForm').onsubmit=e=>{
+        e.preventDefault();
+        const name=$('childName').value.trim();
+        if(!name)return $('childName').focus();
+        const birthDate=$('childBirth').value;
+        if(children.some(c=>c.profile.name===name&&c.profile.birthDate===birthDate))return showToast('已存在相同昵称和生日的宝宝');
+        const id=children.length;
+        const info={name,birthDate,gender:$('childGender').value,previewId:crypto.randomUUID()};
+        children.push({profile:info,records:[],preferences:{...defaultPreferences},localStorage:previewStorage(),
+            config:structuredClone(backupDefaults),order:[...defaultOrder],folded:new Set(['activity','growth']),relatives:[]});
+        milestones.addChild(id);
+        closeSheet();twins=true;viewChild='all';remember('twinView','all');
+        switchChild(id);drawFamily();drawChildren();showToast('已添加 '+name);
+    };
+}
 function initChildren(){
+    $('addBaby').onclick=newBaby;
     children[0]=captureChild();
     one('.baby').insertAdjacentHTML('afterbegin','<div id="childTabs" aria-label="切换宝宝"></div>');
     $('myBaby').insertAdjacentHTML('beforebegin','<div id="familyChildren"></div>');
@@ -2174,15 +2231,13 @@ function initChildren(){
     $('sceneMenu').onclick=$('pickScene').onclick=scenePicker;
     $('familyChildren').onclick=e=>{
         const btn=e.target.closest('[data-profile]');
-        if(btn){switchChild(Number(btn.dataset.profile));mine(babyInfo);}
+        if(btn){selectChild(Number(btn.dataset.profile));mine(babyInfo);}
     };
     $('childTabs').onclick=e=>{
         const btn=e.target.closest('[data-child]');
         if(!btn)return;
         const value=btn.dataset.child;
-        viewChild=value==='all'?'all':Number(value);
-        remember('twinView',String(viewChild));
-        if(value!=='all')switchChild(viewChild);
+        selectChild(value==='all'?'all':Number(value));
 
         drawChildren();
         renderHistory();
@@ -2202,9 +2257,11 @@ function entryOwner(k,previous){
     group.before(owner);
     owner.onclick=()=>{
         if($('ownerChoice'))return $('ownerChoice').remove();
-        const to=1-currentChild;
-        owner.insertAdjacentHTML('afterend','<button type="button" id="ownerChoice">'+portraitFor(to)+(previous?'将原记录转移给':'切换至')+childName(to)+' ›</button>');
-        $('ownerChoice').onclick=()=>{
+        owner.insertAdjacentHTML('afterend','<div id="ownerChoice">'+children.map((_,id)=>id===currentChild?'':'<button type="button" data-to="'+id+'">'+portraitFor(id)+(previous?'将原记录转移给':'切换至')+childName(id)+' ›</button>').join('')+'</div>');
+        $('ownerChoice').onclick=e=>{
+            const targetButton=e.target.closest('[data-to]');
+            if(!targetButton)return;
+            const to=Number(targetButton.dataset.to);
             const target=children[to],item=target.config.items.find(x=>x.id===k);
             const day=previous?dateKey(previous.at):selectedDate;
             if($('routineLog')){
@@ -2241,9 +2298,14 @@ function entryOwner(k,previous){
     };
 }
 
+const tabPositions=new Map();
+const scrollers=()=>[one('.diary-content'),...['dashboard','combinedCards','historyContent','dayScroll'].map($)];
 for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navMilestones','grow','成长','milestones'],['navSettings','me','我的','settings']]){
     $(id).innerHTML=icon(key)+text;
     $(id).onclick=()=>{
+        const old=one('.page.active').id.replace('View','');
+        const repeat=old===page;
+        tabPositions.set(old,scrollers().map(el=>el.scrollTop));
         showPage(page);
         if(twins){
             if(page==='records'){
@@ -2253,7 +2315,9 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
             drawChildren();
         }
         if(page==='settings')mine(personal);
-        if(page==='milestones')fullList(false);
+        if(page==='milestones'&&repeat)fullList(false);
+        const positions=tabPositions.get(page);
+        scrollers().forEach((el,i)=>el.scrollTop=repeat?0:positions?.[i]||0);
     };
 }
 switchView(false);
@@ -2287,19 +2351,19 @@ const openImport=diaryTransfer({
     defaults:()=>({config:structuredClone(backupDefaults),order:defaultOrder,folded:['activity','growth'],milestones:[]}),
     read(){
         children[currentChild]=captureChild();
-        const diaries=children.slice(0,twins?2:1);
+        const diaries=twins?children:children.slice(0,1);
         return {children:diaries.map(backupChild),appearance:$('appearance').value,size:$('textSize').value,nickname:$('nickname').textContent};
     },
     session:()=>({currentChild,viewChild,families:children.map(c=>c.relatives)}),
     apply(data,context){
         const diaries=data.children.map(hydrate);
         if(context)diaries.forEach((d,i)=>d.relatives=context.families[i]);
-        importedPreview=true;
+        importedPreview=true;draftSpace=crypto.randomUUID();
         filter='all';
         trend.metric='overview';
         milestones.restore(data.children.map(d=>d.milestones));
         children.splice(0,children.length,...diaries);
-        twins=diaries.length===2;
+        twins=diaries.length>1;
         viewChild=context?.viewChild??(twins?'all':0);
         switchChild(context?.currentChild??0,true);
         drawFamily();

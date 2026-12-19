@@ -27,7 +27,10 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         pics.forEach((src,i)=>{
             const b=document.createElement('button');
             b.innerHTML='<img loading="lazy" alt="查看照片">';
-            b.firstChild.src=src;b.onclick=()=>viewPhoto(pics,i);
+            const img=b.firstChild;
+            img.onload=()=>b.classList.remove('imageError');
+            img.onerror=()=>{b.classList.add('imageError');img.alt='轻点重试';};
+            img.src=src;b.onclick=()=>{if(b.classList.contains("imageError"))img.src=src;else viewPhoto(pics,i);};
             strip.append(b);
         });
         return strip;
@@ -56,7 +59,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             field('地点',m.place)+field('剂次',m.dose)+
             (done||m.status==='skip'?'':field('提醒',m.reminder==='off'?'不提醒':m.reminder==='0'?'当天 08:00':'前一天 20:00'))+'</section>';
         if(m.note){const note=document.createElement('p');note.textContent=m.note;body.append(note);}
-        function action(kind){dlg.close();if(m.story)story(m);else edit(m,kind);}
+        function action(kind){dlg.close();if(m.story)story(m);else edit(m,kind,true);}
         $('editDetail').onclick=()=>action('edit');
         if(!done&&m.pack.length){
             const group=document.createElement('section');
@@ -98,7 +101,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
                         if(label==='预约凭证')m.photos=draft;else m.reports=draft;
                         save();panel.close();dlg.close();render();detail(m);
                     };
-                    panel.showModal();
+                    panel.showModal();watchEditor(panel);
                 };
                 header.append(btn);
             }
@@ -110,6 +113,17 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         else{
             if(done)files(reportName,m.reports||[],true);
             files('预约凭证',photos(m),!done||photos(m).length>0);
+        }
+        if(done&&m.beforeDone){
+            const undo=document.createElement('button');
+            undo.id='undoDone';undo.textContent='撤回完成，恢复原安排';
+            undo.onclick=()=>{
+                if(!confirm('恢复「'+m.title+'」原来的日期和状态？保留已上传的报告、备注和首页测量。'))return;
+                const {day,time,status,auto}=m.beforeDone;
+                Object.assign(m,{day,time,status,auto});delete m.beforeDone;
+                dlg.close();save();render();showToast('已恢复原安排');
+            };
+            body.append(undo);
         }
         if(!done){
             const actions=document.createElement('div');
@@ -134,9 +148,9 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         const all=items.filter(m=>m.status==='done'&&health(m)).sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time));
         const labels={all:'全部',vaccine:'疫苗',checkup:'体检',visit:'复诊'};
         const filtered=k=>all.filter(m=>k==='all'||k===m.type);
-        root.innerHTML='<div class="gHeading"><h2>健康档案</h2><button id="archiveAdd">＋ 补记</button></div><small>'+esc(profile.name)+' · '+age(today())+'</small>'+
+        root.innerHTML='<small>'+esc(profile.name)+' · '+age(today())+'</small>'+
             '<div class="gModes">'+Object.entries(labels).map(([k,v])=>'<button data-kind="'+k+'" aria-pressed="'+(k===archiveMode)+'">'+v+' '+filtered(k).length+'</button>').join('')+'</div>';
-        $('archiveAdd').onclick=()=>$('logPast').click();
+
         root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{archiveMode=b.dataset.kind;drawArchive(items);});
         let month='';
         for(const m of filtered(archiveMode)){
@@ -159,8 +173,10 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         const hub=$('growthHub');
         if(!hub)return;
         if($('milestonesView').classList.contains('archive'))drawArchive(items);
-        $('growthTitle').textContent=(profile.name||'宝宝')+'的成长';
-        $('growthAge').textContent=age(today())?age(today())+' · 出生第 '+(ordinal(today())-ordinal(profile.birthDate)+1)+' 天':'成长日记';
+        const multiple=document.querySelector('.baby').classList.contains('twins');
+        $('growthTitle').textContent=multiple?'成长':(profile.name||'宝宝')+'的成长';
+        $('growthAge').textContent=ageSummary(profile.birthDate);
+        $('growthAvatar').replaceChildren(...[...document.querySelector('.baby .avatar').childNodes].map(n=>n.cloneNode(true)));
         const open=items.filter(m=>['pending','booked'].includes(m.status)).sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
         const upcoming=open.find(m=>m.day>=today())||open.at(-1);
         const late=open.filter(m=>m.day<today()).length;
@@ -184,7 +200,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             $('gDone').onclick=()=>edit(upcoming,'complete');
         }else $('emptyPlan').onclick=hasPlans?()=>edit():showPlan;
         $('archiveLink').onclick=()=>{
-            archiveMode='all';$('milestonesView').classList.add('archive');drawArchive(items);
+            window.archiveNav();archiveMode='all';$('milestonesView').classList.add('archive');drawArchive(items);
             document.querySelector('.diary-content').scrollTop=0;window.scrollTo(0,0);
         };
         $('storyAdd').onclick=()=>story();
@@ -219,9 +235,9 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             '<div><button id="gPack">'+(m.pack.length?'出门清单 '+packed+'/'+m.pack.length:'准备物品')+' ›</button><button id="gDone">'+check+'标记完成</button></div></div>';
     }
 
-    function photoPicker(host,item,saveButton){
+    function photoPicker(host,item,saveButton,onChange){
         const draft=[...photos(item)];
-        host.innerHTML=(host.id==='healthPhotos'?'<b></b>':'')+'<div class="gThumbs"></div><label class="gPick">＋ 添加照片<input type="file" accept="image/*" multiple></label><p>最多 6 张。'+(keep()===null?'导入预览仅在本页有效，请先导出备份。':keep()?'已开启本机保留。':'刷新后清空，可在「全部安排」底部开启本机保留。')+'</p>';
+        host.innerHTML=(host.id==='healthPhotos'?'<b></b>':'')+'<div class="gThumbs"></div><label class="gPick">＋ 添加照片<input type="file" accept="image/*" multiple></label><p>最多 6 张。'+(keep()===null?'演示仅在本页有效，请先导出备份。':keep()?'已开启本机保留。':'刷新后清空，可在「全部安排」底部开启本机保留。')+'</p>';
         const input=host.querySelector('input'),strip=host.querySelector('.gThumbs');
         function paint(){
             input.parentElement.hidden=draft.length>=6;
@@ -242,6 +258,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
                 };
                 strip.append(tile);
             });
+            if(input.isConnected&&input.dataset.ready)onChange?.();
         }
         saveButton.disabled=false;
         input.onchange=async()=>{
@@ -268,35 +285,75 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             finally{if(input.isConnected){saveButton.disabled=input.disabled=false;msg.textContent=tip;paint();}}
         };
         paint();
-        return draft;
+        input.dataset.ready='yes';return draft;
     }
+    // Unpublished photos stay in this tab. If the browser quota is full, preserve the in-memory copy.
+    const drafts=new Map();
     function story(item){
         $('milestoneMenu').close();
         const dialog=$('storySheet'),title=$('storyTitle'),note=$('storyNote'),date=$('storyDate');
-        const draft=photoPicker($('storyPhotos'),item,dialog.querySelector('[type=submit]'));
+        const key='yd:story:'+window.diaryIdentity()+':'+(item?'edit:'+item.id:'new');
+        const hint=$('draftHint'),label=hint.querySelector('span');
+        let prior=drafts.get(key);
+        try{prior??=JSON.parse(sessionStorage.getItem(key));}catch{}
+        const base={title:item?.title||'',note:item?.note||'',day:item?.day||today(),photos:photos(item)};
+        const initial=prior||base;
+        title.value=initial.title;note.value=initial.note;
+        const draft=photoPicker($('storyPhotos'),initial,dialog.querySelector('[type=submit]'),cache);
         $('storyHeading').textContent=item?'编辑成长瞬间':'记录成长瞬间';
-        title.value=item?.title||'';note.value=item?.note||'';
         const pick=day=>{date.value=day;date.lastChild.textContent=day+(age(day)?' · '+age(day):'');};
-        pick(item?.day||today());
-        date.onclick=()=>chooseDate(date.value,pick,true);
+        pick(initial.day);
+        const values=()=>({title:title.value,note:note.value,day:date.value,photos:draft.slice()});
+        function clear(){
+            drafts.delete(key);hint.hidden=true;
+            try{sessionStorage.removeItem(key);}catch{}
+        }
+        function cache(){
+            if(!dialog.open||dialog.oninput!==cache)return;
+            const data=values();
+            if(data.title===base.title&&data.note===base.note&&data.day===base.day&&data.photos.length===base.photos.length&&data.photos.every((s,i)=>s===base.photos[i]))return clear();
+            drafts.set(key,data);hint.hidden=false;
+            label.textContent='草稿已暂存于此标签页';
+            try{sessionStorage.setItem(key,JSON.stringify(data));}
+            catch{try{sessionStorage.removeItem(key);}catch{}label.textContent='草稿仅本页有效，刷新后清空';}
+        }
+        dialog.oninput=cache;
+        hint.hidden=!prior;
+        label.textContent='已恢复上次草稿';
+        hint.querySelector('button').onclick=()=>{
+            if(!confirm('清除未保存的草稿？原记录不会改变。'))return;
+            clear();dialog.close();story(item);
+        };
+        date.onclick=()=>chooseDate(date.value,day=>{pick(day);cache();},true);
         $('storyPrompts').replaceChildren();
         if(!item)for(const text of ['第一次微笑','第一次抬头','满月啦']){
             const b=document.createElement('button');b.type='button';b.textContent=text;
-            b.onclick=()=>title.value=text;$('storyPrompts').append(b);
+            b.onclick=()=>{title.value=text;cache();};$('storyPrompts').append(b);
         }
         $('removeStory').hidden=!item;
-        $('removeStory').onclick=()=>remove(item,dialog);
-        dialog.querySelector('[type=submit]').textContent=item?'保存修改':'保存瞬间';
+        $('removeStory').onclick=()=>{remove(item,dialog);if(!dialog.open)clear();};
+        const submit=dialog.querySelector('[type=submit]');
+        submit.textContent=item?'保存修改':'保存瞬间';
+        function exit(){
+            if(submit.disabled)return;
+            cache();dialog.close();
+            if(item)detail(item);
+            else if(drafts.has(key))showToast('已保留草稿，下次记瞬间时继续');
+        }
+        dialog.querySelector('[data-close]').onclick=exit;
+        dialog.oncancel=e=>{e.preventDefault();exit();};
         $('storyForm').onsubmit=e=>{
             e.preventDefault();
+            if(submit.disabled)return;
             if(!title.value.trim()&&!note.value.trim()&&!draft.length){alert('请写下文字或添加一张照片');return;}
-            const m={title:title.value.trim(),note:note.value.trim(),day:date.value,photos:draft};
+            const m={...values(),title:title.value.trim(),note:note.value.trim()};
             if(item)Object.assign(item,m);
             else add({...m,id:crypto.randomUUID(),story:true,type:'other',status:'done',time:'',pack:[]});
-            save();dialog.close();mode='all';
+            clear();save();dialog.close();
+            if(!item)mode='all';
             if($('milestonesView').classList.contains('full'))$('returnGrowth').click();
             else render();
-            showToast('已保存成长瞬间');
+            if(item)detail(item);else showToast('已保存成长瞬间');
         };
         dialog.showModal();dialog.scrollTop=0;
     }
