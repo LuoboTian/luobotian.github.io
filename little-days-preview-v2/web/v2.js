@@ -35,6 +35,7 @@ const ago = minutes => new Date(Date.now()-minutes*60000).toISOString();
 profile = {name:'小沅', birthDate:dayAt(-40), gender:'女'};
 updateBabyIdentity();
 renderAvatar('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(picture('baby').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')));
+$('previewVersion').textContent=one('.version').textContent;
 one('.version').prepend('演示 · ');
 const samples = [
     ['feed',136,14],['sleep',118,70],['stool',192],['tummy',38,5],['pee',23],
@@ -120,6 +121,11 @@ function remember(key,value){
 function recall(key){
     try{return window.localStorage.getItem(storage+key);}catch{return null;}
 }
+applyTextSize(recall('textSize'));
+$('textSize').onchange=e=>{
+    applyTextSize(e.target.value);
+    remember('textSize',e.target.value);
+};
 const systemNight=matchMedia('(prefers-color-scheme: dark)');
 function setAppearance(){
     const dark=(recall('appearance')||'auto')==='auto'?systemNight.matches:recall('appearance')==='dark';
@@ -1190,7 +1196,6 @@ function sleepStats(rows){
     $('sleepDetail').innerHTML=`<div><b>当天睡眠</b><span>白天 ${span(nap)}</span><span>夜间 ${span(total-nap)}</span></div>
         <small>按自然日统计，06:00–18:00 计为白天，跨时段拆分。</small>`;
 }
-$('sleepSplit').closest('label').hidden=true;
 $('dayScroll').insertAdjacentHTML('beforebegin','<div id="axisTools"></div>');
 one('.day-stats').insertAdjacentHTML('beforeend','<span id="axisSummary"></span>');
 function axisKey(r){
@@ -1241,10 +1246,10 @@ function renderAxis(rows){
         const minutes=Math.round(ms/60000);
         const slots=row.lastMinute-Math.floor(Date.parse(r.at)/60000)+1;
         const detail=[r.type==='routine'&&r.value!=null?r.value+' '+r.unit:'',r.side,r.amount?Number((r.amount*slots).toFixed(6))+' ml':'',r.needsEnd?'待补结束':minutes?span(minutes):''].filter(Boolean).join(' · ');
-        const sub=[r.continued?'跨天续睡':'',r.continues?'延续至次日':k==='sleep'&&ms&&!rangeMode.checked?endText+' 醒来':'',r.continued?'':gaps.get(r)].filter(Boolean).join(' · ');
+        const sub=[r.continued?'跨天续睡':'',r.continues?'延续至次日':k==='sleep'&&ms?endText+' 醒来':'',r.continued?'':gaps.get(r)].filter(Boolean).join(' · ');
         const btn=document.createElement('button');
         btn.className='axisRow';btn.style.cssText=t.css;
-        btn.innerHTML=`<time>${hm(r.at)}${rangeMode.checked&&ms?'<small>至 '+endText+'</small>':''}</time>
+        btn.innerHTML=`<time>${hm(r.at)}</time>
             <i>${k==='measurement'?icon(r.metric):picture(art[t.symbol]?t.symbol:r.symbol||'heart')}</i>
             <span><span class="axisTitle"><b>${title}</b><span>${escapeHtml(detail)}</span></span>${sub?'<small>'+sub+'</small>':''}</span><em>›</em>`;
         btn.recordIds=row.originals.map(x=>x.id);
@@ -1594,11 +1599,12 @@ feedback.previousElementSibling.remove();
     personal.querySelector('#feedback').append(a);
 });
 feedback.remove();
-const prefs=document.createElement('div');
+const prefs=document.createElement('section');
+prefs.setAttribute('aria-labelledby','prefsTitle');
 prefs.id='preferences';
 prefs.append(...settings.children);
 settings.append(personal,prefs);
-prefs.querySelector('h2').outerHTML=`<button id="returnMe">${icon('back')}我的</button><h2>设置</h2>`;
+prefs.querySelector('h2').outerHTML=`<header class="prefsTop"><button id="returnMe" aria-label="返回我的">${icon('back')}我的</button><h2 id="prefsTitle">设置</h2></header>`;
 const babyInfo=document.createElement('div');
 babyInfo.id='babyInfo';
 babyInfo.innerHTML=`<button id="fromBaby">${icon('back')}我的</button><h2>宝宝资料</h2>`;
@@ -1610,9 +1616,6 @@ for(const h of [...prefs.querySelectorAll('h3')]){
     }
 }
 settings.append(babyInfo);
-prefs.querySelector('.pref-list').insertAdjacentHTML('afterbegin',`<button class="pref-row" id="manage">记录管理<i>›</i></button>`);
-$('manage').onclick=manageRoutines;
-$('manage').insertAdjacentHTML('afterend',`<label class="pref-row">外观<select id="appearance"><option value="auto">跟随系统</option><option value="light">日间</option><option value="dark">夜间</option></select></label>`);
 $('appearance').value=recall('appearance')||'auto';
 $('appearance').onchange=e=>{remember('appearance',e.target.value);setAppearance();};
 function mine(view){
@@ -1622,8 +1625,31 @@ function mine(view){
     for(const el of [personal,prefs,babyInfo,familyPage])el.hidden=el!==view;
     one('.diary-content').scrollTop=0;window.scrollTo(0,0);
 }
-$('gear').onclick=()=>mine(prefs);
-$('returnMe').onclick=$('fromBaby').onclick=()=>mine(personal);
+function openPreferences(){
+    showPage('settings');
+    mine(prefs);
+    $('returnMe').focus({preventScroll:true});
+}
+$('gear').onclick=()=>{
+    history.pushState({preferences:true},'','#settings');
+    openPreferences();
+};
+$('returnMe').onclick=()=>{
+    if(history.state?.preferences)history.back();
+    else {
+        history.replaceState(null,'',location.pathname+location.search);
+        mine(personal);
+        $('gear').focus({preventScroll:true});
+    }
+};
+window.addEventListener('popstate',()=>{
+    if(location.hash==='#settings')openPreferences();
+    else if(!prefs.hidden&&settings.classList.contains('active')){
+        mine(personal);
+        $('gear').focus({preventScroll:true});
+    }
+});
+$('fromBaby').onclick=()=>mine(personal);
 $('myBaby').onclick=()=>mine(babyInfo);
 // One simulated household, scoped to the current baby. No account or invitation leaves the page.
 const familyPage=document.createElement('section');
@@ -1798,6 +1824,7 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
 }
 switchView(false);
 showPage('records');
+if(location.hash==='#settings')openPreferences();
 if(location.hash==='#growth')showMeasurement(metrics[1],selectedDate);
 if(location.hash==='#trends')$('week').click();
 if(location.hash==='#custom')manageRoutines();

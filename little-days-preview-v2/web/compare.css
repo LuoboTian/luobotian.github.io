@@ -351,3 +351,17 @@ html.night{
 #formBody .entryFields .chips:has([aria-pressed]){flex:1}
 #formBody:has(.entryFields) .save:disabled{opacity:.5}
 #formBody .entryFields .volume input{font-size:1.6rem}
+
+/* Settings opens above the main tabs. */
+.device:has(#settingsView.active #preferences:not([hidden])){padding-bottom:env(safe-area-inset-bottom)}
+.device:has(#settingsView.active #preferences:not([hidden])) .nav{display:none}
+#preferences .prefsTop{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--paper);min-height:54px}
+#preferences #returnMe{justify-self:start;margin:0;padding:0;min-height:44px;gap:2px}
+#preferences #prefsTitle{margin:0;font-size:1.08rem;font-weight:620}
+#preferences h3{margin:24px 14px 8px;font-size:.82rem}
+#preferences .prefsTop+h3{margin-top:14px}
+#preferences .pref-list{padding:0 16px;border-radius:18px;background:var(--white)}
+#preferences .pref-row{min-height:54px;gap:6px;font-size:1rem}
+#preferences .pref-row :is(span,select){margin-left:auto;color:var(--muted);font:inherit;font-size:.94rem}
+#preferences .pref-row select{min-height:44px;text-align:right;color:var(--green)}
+#preferences .pref-row i{color:var(--muted)}
