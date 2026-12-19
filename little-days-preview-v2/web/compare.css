@@ -21,16 +21,18 @@
 .record-heading b{font-size:1rem}
 .record-caption{grid-area:2/1/3/3;font-weight:450;font-size:.84rem}
 .record-copy small{grid-area:1/2;text-align:right;font-size:.76rem;line-height:1.25}
-.record-row .record-action{min-width:76px;border-radius:13px;font-size:.88rem}
+#dashboard{--action-width:max(86px,5.35rem);--action-inset:14px}
+#tiles .record-row{padding-right:var(--action-inset)}
+.record-row .record-action{width:var(--action-width);min-width:0;white-space:nowrap;padding-inline:3px;border-radius:13px;font-size:.88rem}
 #careGroup{margin-top:7px}
 #careToggle small{font-size:.8rem;color:var(--green);font-weight:550}
 .meter{width:63px;height:5px;background:var(--line);border-radius:6px;overflow:hidden}
 .meter i{display:block;background:var(--green);height:100%;transition:width .2s}
-#dailyItems{background:var(--white);border-radius:18px;padding:0 12px}
+#dailyItems{background:var(--white);border-radius:18px;padding:0 var(--action-inset)}
 #dailyItems .record-row{border-radius:0;background:none;padding:0}
 #dailyItems .record-row+.record-row{border-top:1px solid var(--line)}
 #dailyItems .record-info{padding:10px 0}
-#dailyItems .record-action{background:var(--tone);min-height:40px}
+#dailyItems .record-action{background:var(--tone);min-height:44px}
 #dailyItems .done .record-action{background:var(--green-light);color:var(--green)}
 #dailyItems .done .record-caption{color:var(--green)}
 #dailyItems .art{width:34px;height:34px}
@@ -53,7 +55,8 @@
  #night{width:32px}
  .record-row .record-info{gap:6px;padding-left:8px}
  .record-row .art{width:30px;height:30px}
- .record-row .record-action{min-width:68px}
+ #dashboard{--action-width:max(76px,4.75rem);--action-inset:10px}
+ .record-row .record-action{gap:3px;font-size:.84rem}
  .record-copy small{font-size:.71rem}
  .record-heading b{font-size:.93rem}
  .blockTitle,#careToggle{gap:6px}
@@ -131,17 +134,16 @@ html.night{
 #viewBar #settingsItems{font-size:.87rem;padding:0 6px;font-weight:550}
 #dashboard section{margin:0}
 #dashboard section+section{margin-top:5px}
-#dashboard .blockTitle{gap:4px}
+#dashboard .blockTitle{position:relative;gap:4px;padding-right:40px}
+#dashboard .fold::after{content:"";position:absolute;right:0;top:0;width:40px;height:100%}
+#dashboard .blockTitle button:not(.fold){flex:none}
 #dashboard button.fold{display:flex;flex:1;align-items:center;min-width:0;min-height:45px;gap:8px;justify-content:flex-start;color:var(--ink);font-size:.96rem}
 #dashboard .fold b{font-weight:620;flex:none}
 #dashboard .fold small{font-size:.78rem;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--green)}
-#dashboard .fold .line{width:17px;height:17px;color:var(--muted);transform:rotate(90deg);flex:none}
+#dashboard .fold .line{position:absolute;right:11px;top:calc(50% - 8.5px);width:17px;height:17px;color:var(--muted);transform:rotate(90deg);flex:none}
 #dashboard .fold[aria-expanded=false] .line{transform:rotate(-90deg)}
-#dashboard .fold[aria-expanded=false] small{margin-left:auto;color:var(--muted)}
+#dashboard .fold:not(#careToggle)[aria-expanded=false] small{margin-left:auto;color:var(--muted)}
 #dashboard section:has([aria-expanded=false].fold){border-bottom:1px solid var(--line)}
-#dashboard #careToggle .line{margin-left:auto}
-#dashboard #careToggle[aria-expanded=false] .line{margin-left:0}
-#dashboard #careToggle[aria-expanded=false] .meter{display:none}
 #dashboard .meter{flex:none}
 #dashboard #mode{min-height:33px}
 #dashboard #growthContent #homeGrowth{margin-top:0}
@@ -182,7 +184,6 @@ html.night{
 #recordPicker .pickerGrid .art{width:27px;height:27px}
 #recordPicker .pickerGrid small{width:100%}
 #recordPicker h3{margin:11px 0 7px}
-#dashboard .fold[aria-expanded=false]{min-height:44px}
 #dashboard{padding-bottom:4px}
 
 /* Item details and compact record management */
