@@ -66,19 +66,11 @@ button{cursor:pointer}
 }
 .tools .line{width:18px}
 .panel{background:var(--white);border-radius:18px;color:var(--ink);padding:16px}
-#rest,#week{width:100%;display:flex;align-items:center;gap:8px;font-size:.875rem;min-height:59px;margin-bottom:10px}
-#rest span,#week span{font-size:.78rem;color:#596257}
-#rest span:first-of-type,#bars,.pref-row small,#personal .pref-row i:last-child,.heading button{margin-left:auto}
-#rest b{font-weight:580}
+.pref-row small,#personal .pref-row i:last-child,.heading button{margin-left:auto}
 #week .line{color:var(--green)}
-#bars{display:flex;gap:4px;align-items:end}
-#bars b,.chart b{display:block;width:6px;border-radius:3px;background:#a5bfa9}
-#bars b:last-child,.chart div:last-child b{background:var(--green)}
 .panel i,#personal i{font:20px/1 sans-serif;color:#8d9489}
 #live{flex-wrap:wrap}
 #live button{flex:1;padding:10px 6px;border-radius:13px;font-size:.84rem;margin-bottom:10px;font-variant-numeric:tabular-nums}
-.chart{display:flex;justify-content:space-between;text-align:center;align-items:end;font-size:.8rem}
-.chart b{margin:9px auto;width:16px}
 .sort{display:flex;align-items:center;gap:5px}
 .sort button{width:44px;height:46px;font-size:20px}
 .sort button:first-of-type{margin-left:auto}
@@ -88,7 +80,7 @@ button{cursor:pointer}
 #undo{border:0;color:#feebb6;background:none;margin-left:10px;font:inherit}
 .heading{display:flex;align-items:center;margin:20px 0 14px}
 .heading h2,#personal .heading h2{margin:0;font-size:1.55rem}
-#milestonesView:not(.full) :is(.ms-header,#milestoneFilters,footer,.ms-group,#returnGrowth),
+#milestonesView:not(.full) :is(.ms-header,#milestoneFilters,footer,.ms-group:not(.upcoming),#returnGrowth),
 #milestonesView.full :is(.heading,#appointments,#development){display:none}
 #milestonesView #returnGrowth,#returnMe,#fromBaby{margin-top:12px}
 #milestonesView.full .ms-header{padding-top:0}
@@ -98,12 +90,6 @@ button{cursor:pointer}
 #milestonesView:not(.full) .ms-next{margin-top:2px}
 #development h3,#personal h3{margin:23px 0 12px}
 #development small,#personal small,.hint{color:var(--muted);font-size:.8rem;font-weight:400}
-#metrics{display:flex;gap:5px}
-#milestonesView #metrics button{flex:1;font-size:.83rem;color:#596158;border-radius:13px;padding:10px 0}
-#milestonesView #metrics button[aria-pressed=true]{background:#e4efe4;color:var(--green)}
-#metrics strong{display:block;margin-top:4px;font-size:1.2rem;font-variant-numeric:tabular-nums}
-#development #curve svg{display:block;width:100%;height:auto;margin:12px 0 3px}
-#curve div{display:flex;justify-content:space-between;font-size:.75rem;color:#626b60}
 .moments,#personal .person{display:flex;gap:13px;align-items:center;text-align:left;width:100%}
 .moments b{font-size:.95rem}
 .moments small,#personal .person small{display:block;margin-top:5px}
@@ -126,7 +112,6 @@ button{cursor:pointer}
 }
 @media(max-width:365px){
     .device{padding-inline:12px}
-    #rest{padding:12px;gap:5px;flex-wrap:wrap}
     #personal a span{overflow-wrap:anywhere;max-width:52%}
 }
 @media(max-height:745px){
@@ -142,7 +127,6 @@ button{cursor:pointer}
 .stats-grid #sleep{font-size:1rem}
 #milestonesView:not(.full) #milestoneList:not(:has(.ms-next))::before{content:"暂无已预约的日程";display:block;padding:18px;background:var(--white);border-radius:18px;color:#596257}
 @media(max-width:365px){
-    #rest span{font-size:.72rem}
     .stats-grid #sleep{font-size:.84rem}
 }
 #myBaby .avatar{margin-left:0}
@@ -268,9 +252,8 @@ button{cursor:pointer}
 #homeGrowth span{display:flex;gap:4px;align-items:center;color:var(--green);font-size:.86rem;font-weight:550}
 #homeGrowth i{font:17px/1 sans-serif}
 #homeGrowth svg{width:17px;height:17px}
-#homeGrowth strong,#metrics strong{font-variant-numeric:tabular-nums;font-size:1.17rem;overflow-wrap:anywhere}
-#homeGrowth small,#metrics small{font-size:.75rem;color:#626b61;font-weight:400}
-#milestonesView #growthDetail{font-size:.9rem;min-height:44px;color:var(--green);margin-block:-8px}
+#homeGrowth strong{font-variant-numeric:tabular-nums;font-size:1.17rem;overflow-wrap:anywhere}
+#homeGrowth small{font-size:.75rem;color:#626b61;font-weight:400}
 .measurement .panel{padding:13px 15px}
 .last-size,.measurement label,.measure-history,.growth-curve div{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .last-size,.measurement h3 small{font-size:.84rem;font-weight:400;color:#626b61}
@@ -302,4 +285,17 @@ button{cursor:pointer}
 .ref-note,.ref-guide{font-size:.76rem;line-height:1.6;color:#60685f;margin:7px 0 0}
 .ref-guide summary{cursor:pointer;color:var(--green);padding:5px 0}
 .ref-guide p{margin:6px 0}
-#milestonesView #curve svg{stroke:none;stroke-width:1;stroke-linecap:butt}
+.day-stats:has(#week){position:relative}
+.day-stats #statsTitle{padding-right:7rem}
+#week{position:absolute;top:1px;right:12px;display:flex;align-items:center;gap:5px;background:none;border:0;font:inherit;font-size:.84rem;min-height:44px;color:var(--green)}
+#week .line{width:16px;height:16px}
+.overview-list{background:var(--white);padding:0 14px;border-radius:16px}
+.overview-list button{display:flex;width:100%;align-items:center;gap:8px;min-height:58px;border:0;background:none;text-align:left;color:var(--ink);font:inherit;font-size:.94rem;padding:7px 0;overflow-wrap:anywhere}
+.overview-list button+button{border-top:1px solid var(--line)}
+.overview-list b{margin-left:auto;color:var(--green);flex-shrink:0}
+.overview-list small{display:block;color:var(--muted);margin-top:3px}
+#sleepDetail{padding:13px 14px;border-radius:14px;background:var(--white);font-size:.84rem}
+#sleepDetail div{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
+#sleepDetail small{display:block;font-size:.76rem;margin-top:7px;color:var(--muted)}
+#milestonesView:not(.full) .upcoming .ms-item:nth-child(n+3),#milestonesView:not(.full) .upcoming h3 span{display:none}
+#milestonesView:not(.full) .upcoming h3{margin:20px 0 10px}
