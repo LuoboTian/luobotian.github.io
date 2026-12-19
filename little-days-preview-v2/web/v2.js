@@ -94,7 +94,7 @@ one('.timer-tools').insertAdjacentHTML('afterend',`
         <button id="settingsItems" aria-label="记录管理与首页布局">${icon('edit')}管理</button></div>
     <div id="live"></div>
     <div id="dashboard">
-        <section id="commonGroup"><div class="blockTitle"><button id="commonToggle" class="fold"></button><button id="feedingTotal"></button><button id="mode"></button></div>
+        <section id="commonGroup"><div class="blockTitle"><button id="commonToggle" class="fold"></button></div>
             <div id="tiles"></div></section>
         <section id="careGroup"><div class="blockTitle"><button class="fold" id="careToggle"></button></div><div id="dailyItems"></div></section>
         <section id="activityGroup"><div class="blockTitle"><button class="fold" id="activityToggle"></button><button id="toggleActivities"></button></div><div id="activities"></div></section>
@@ -156,7 +156,6 @@ function feedingSummary(){
     document.querySelectorAll('[data-total]').forEach(b=>b.onclick=()=>{itemDetails(b.dataset.total);backTo(feedingSummary);});
     $('feedingTrend').onclick=()=>{trend.metric='feed';showTrends();backTo(feedingSummary);};
 }
-$('feedingTotal').onclick=feedingSummary;
 function chooseFeed(){
     const chosen=new Set(cards.filter(k=>feedKeys.includes(k)));
     sheet('喂养方式',`<p class="hint">选择首页显示的记录方式，可多选。喂养合计包含所有方式的记录。</p>
@@ -167,13 +166,14 @@ function chooseFeed(){
         if(chosen.has(k))chosen.delete(k);else chosen.add(k);
         b.setAttribute('aria-pressed',chosen.has(k));b.querySelector('i').textContent=chosen.has(k)?'✓':'＋';
     });
+    backTo(manageRoutines);
     $('saveFeeding').onclick=()=>{
         cards=cards.filter(k=>!feedKeys.includes(k)||chosen.has(k));
         for(const k of feedKeys)if(chosen.has(k)&&!cards.includes(k)){
             const last=cards.findLastIndex(id=>feedKeys.includes(id));
             cards.splice(last+1,0,k);
         }
-        saveSettings();closeSheet();renderHistory();
+        saveSettings();renderHistory();manageRoutines();
     };
 }
 function quickBottle(k){
@@ -250,9 +250,6 @@ function drawHeaders(){
             ${icon('back')}`;
     }
     $('toggleActivities').hidden=folded.has('activity')||cards.filter(k=>frequency(routines.get(k))==='rare').length<=3;
-    $('mode').hidden=folded.has('common');
-    $('feedingTotal').hidden=folded.has('common')||!cards.some(k=>feedKeys.includes(k));
-    $('feedingTotal').textContent='喂养合计 '+$('feeds').textContent+' ›';
     $('multiMeasure').hidden=folded.has('growth');
 }
 arrangeHome();
@@ -296,9 +293,7 @@ function drawCare(){
     const daily=cards.filter(k=>routines.get(k)?.daily);
     $('careGroup').hidden=!daily.length;
     $('dailyItems').innerHTML=daily.map(k=>routineRow(routines.get(k))).join('');
-    $('mode').textContent='喂养方式 ﹀';
 }
-$('mode').onclick=chooseFeed;
 
 function applyCard(k){
     if(isBottle(k))return quickBottle(k);
@@ -622,6 +617,7 @@ function manageRoutines(sorting=false){
         ${i>=0?'<span class="grip" aria-hidden="true">☰</span>':''}</div>`;
     sheet('记录管理',`<div id="manageList" class="${sorting?'sorting':''}">
         <button id="layoutButton">${icon('edit')}<span>首页布局<small>调整模块顺序和展开状态</small></span> ›</button>
+        <button id="feedSettings">喂养方式 <span>${cards.filter(k=>feedKeys.includes(k)).map(k=>label[k]).join('、')||'未显示'}</span> ›</button>
         <div class="adminHead"><b>我的事项</b><button id="sortItems">${sorting?'完成':'排序'}</button><button id="newRoutine">＋ 新建</button></div>
         ${sorting?'<p class="hint">拖动右侧把手或点箭头调整组内顺序，修改自动保存。</p>':''}
         <div id="visibleItems">${Object.entries(groups).map(([id,title])=>{
@@ -648,6 +644,7 @@ function manageRoutines(sorting=false){
         saveSettings();renderHistory();
     });
     $('layoutButton').onclick=layoutEditor;
+    $('feedSettings').onclick=chooseFeed;
     $('newRoutine').onclick=()=>{editRoutine();backTo(manageRoutines);};
     $('restoreItems').onclick=()=>{
         if(!confirm('恢复默认图标、颜色和排序？自建事项会保留。'))return;
@@ -1075,10 +1072,22 @@ function renderAxis(rows){
         list.append(btn);
     }
     const summary=$('axisSummary');
-    if(filter==='all')summary.innerHTML=['喂养合计 '+$('feeds').textContent,'睡眠 '+$('sleep').textContent,'大便 '+$('stools').textContent].map(x=>'<span>'+x.replaceAll(' ','')+'</span>').join('');
+    const ml=shown.reduce((n,x)=>n+(x.record.amount||0)*(x.lastMinute-Math.floor(Date.parse(x.record.at)/60000)+1),0);
+    if(filter==='all'||filter==='feed'){
+        const total=document.createElement('button');
+        total.id='feedingTotal';
+        total.textContent='喂养合计'+$('feeds').textContent.replaceAll(' ','')+' ›';
+        total.onclick=feedingSummary;
+        summary.replaceChildren(total);
+        const stats=filter==='all'?['睡眠'+$('sleep').textContent,'大便'+$('stools').textContent]:ml?['瓶喂共'+ml+'ml']:[];
+        for(const text of stats){
+            const span=document.createElement('span');
+            span.textContent=text.replaceAll(' ','');
+            summary.append(span);
+        }
+    }
     else{
-        const ml=shown.reduce((n,x)=>n+(x.record.amount||0)*(x.lastMinute-Math.floor(Date.parse(x.record.at)/60000)+1),0);
-        summary.textContent=(routines.get(filter)?.name||({feed:'喂养合计',nursing:'母乳亲喂'})[filter]||label[filter]||'生长测量')+' '+shown.filter(x=>!x.record.continued).length+' 次'+(filter!=='feed'&&duration(shown)?'　'+span(duration(shown)):'')+(ml?'　'+(filter==='feed'?'瓶喂共 ':'')+ml+' ml':'');
+        summary.textContent=(routines.get(filter)?.name||({nursing:'母乳亲喂'})[filter]||label[filter]||'生长测量')+' '+shown.filter(x=>!x.record.continued).length+' 次'+(duration(shown)?'　'+span(duration(shown)):'')+(ml?'　'+ml+' ml':'');
     }
 }
 function updateTimes(){
@@ -1404,9 +1413,7 @@ for(const h of [...prefs.querySelectorAll('h3')]){
 settings.append(babyInfo);
 prefs.querySelector('.pref-list').insertAdjacentHTML('afterbegin',`<button class="pref-row" id="manage">记录管理<i>›</i></button>`);
 $('manage').onclick=manageRoutines;
-$('manage').insertAdjacentHTML('afterend',`<button class="pref-row" id="feedSettings">喂养方式<i>›</i></button>
-    <label class="pref-row">外观<select id="appearance"><option value="auto">跟随系统</option><option value="light">日间</option><option value="dark">夜间</option></select></label>`);
-$('feedSettings').onclick=chooseFeed;
+$('manage').insertAdjacentHTML('afterend',`<label class="pref-row">外观<select id="appearance"><option value="auto">跟随系统</option><option value="light">日间</option><option value="dark">夜间</option></select></label>`);
 $('appearance').value=recall('appearance')||'auto';
 $('appearance').onchange=e=>{remember('appearance',e.target.value);setAppearance();};
 function mine(view){
