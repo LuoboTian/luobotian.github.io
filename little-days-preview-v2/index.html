@@ -238,9 +238,9 @@ a.pref-row span{margin-left:auto;color:var(--muted);font-size:.875rem;overflow-w
 #recordsView .diary-tools,#recordsView .timer-tools{flex:none}
 #dayScroll{container:day / size;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;flex:1;padding:4px 10px 18px;margin-inline:-10px}
 @container day (min-height:21rem) {
-  html[data-pin-summary="true"] #dayStack{display:flex;flex-direction:column;height:100%}
-  html[data-pin-summary="true"] #historyContent{flex:0 1 auto;overflow-y:auto;overscroll-behavior-y:contain}
-  html[data-pin-summary="true"] .day-stats{flex:none}
+  #dayStack{display:flex;flex-direction:column;height:100%}
+  #historyContent{flex:0 1 auto;overflow-y:auto;overscroll-behavior-y:contain}
+  .day-stats{flex:none}
 }
 @media(max-width:599px){
   .device:has(#recordsView.active){display:flex;flex-direction:column;height:100dvh}
@@ -256,11 +256,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=19"><link rel="stylesheet" href="./web/compare.css?compare=19"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=20"><link rel="stylesheet" href="./web/compare.css?compare=20"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<span class="version">1.0.80</span></div>
+<span class="version">1.1.0</span></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -302,22 +302,20 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 <button class="pref-row" onclick="editProfile('birthDate')">出生日期<span id="profileBirth"></span><i>›</i></button>
 <button class="pref-row" onclick="editProfile('gender')">性别<span id="profileGender"></span><i>›</i></button>
 </div>
-<h3>显示</h3><div class="pref-list">
+<h3>显示与外观</h3><div class="pref-list">
+<label class="pref-row">外观<select id="appearance"><option value="auto">跟随系统</option><option value="light">日间</option><option value="dark">夜间</option></select></label>
 <label class="pref-row">字体大小<select id="textSize">
 <option value="small">小</option><option value="standard">标准</option><option value="large">大</option>
 <option value="extraLarge">特大</option><option value="system">跟随系统</option>
 </select></label>
-<label class="pref-row range-setting">显示起止时间<input type="checkbox" role="switch" id="rangeMode" aria-describedby="rangeExample"></label>
-<div id="rangeExample" class="range-example" aria-live="polite"></div>
-<label class="pref-row range-setting">睡眠分栏<input type="checkbox" role="switch" id="sleepSplit"></label>
-<label class="pref-row range-setting">固定每日统计<input type="checkbox" role="switch" id="pinSummary" aria-describedby="pinExample"></label>
-<div id="pinExample" class="range-example">记录较少时紧跟列表，滚动时固定在底部。</div>
 </div>
 <h3>帮助与反馈</h3><div class="pref-list">
 <a class="pref-row" href="https://xhslink.com/o/9sDAjPCklpa" target="_blank" rel="noopener noreferrer">意见反馈<span>小红书</span><i aria-hidden="true">↗</i></a>
 <a class="pref-row" href="mailto:sxjctian@163.com">邮件联系<span>sxjctian@163.com</span><i aria-hidden="true">↗</i></a></div>
 <h3>关于</h3><div class="pref-list">
-<button class="pref-row" onclick="document.getElementById('privacySheet').showModal()">隐私政策<i>›</i></button></div>
+<button class="pref-row" onclick="document.getElementById('privacySheet').showModal()">隐私政策<i aria-hidden="true">›</i></button>
+<div class="pref-row">用户协议<span>暂未提供</span></div>
+<div class="pref-row">当前版本<span id="previewVersion"></span></div></div>
 <dialog id="privacySheet" class="pref-dialog">
 <iframe title="沅点隐私政策" style="width:100%;height:60dvh;border:0" src="../little-days/privacy.html"></iframe>
 <button class="chip" onclick="document.getElementById('privacySheet').close()">关闭</button></dialog>
@@ -408,9 +406,8 @@ const defaultPreferences = {method:'奶瓶',milk:'配方奶'};
 let records=[], profile={...defaultProfile}, preferences={...defaultPreferences};
 let currentKind='feed', pending=[];let toastTimer;
 const now=()=>new Date();const hm=d=>new Date(d).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
-function load(){applyPinSummary(localStorage.getItem(pinSummaryKey)!=="off");applyTextSize(localStorage.getItem(textSizeKey));try{records=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{records=[]}try{profile={...profile,...JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')}}catch{}try{preferences={...preferences,...JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')}}catch{}renderAvatar(localStorage.getItem(avatarKey));selectDate(dateKey(now()));fillSettings();updateBabyIdentity();render()}
+function load(){try{records=JSON.parse(localStorage.getItem(KEY)||'[]')}catch{records=[]}try{profile={...profile,...JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')}}catch{}try{preferences={...preferences,...JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')}}catch{}renderAvatar(localStorage.getItem(avatarKey));selectDate(dateKey(now()));fillSettings();updateBabyIdentity();render()}
 function fillSettings(){
-    document.getElementById('sleepSplit').checked = preferences.sleepSplit === true;
     document.getElementById('profileName').textContent=profile.name||'未设置';
     document.getElementById('profileBirth').textContent=profile.birthDate||'未设置';
     document.getElementById('profileGender').textContent=profile.gender||'未设置';
@@ -605,61 +602,11 @@ function render(){
     updateTimerLabel();
     renderHistory();
 }
-const pinSummaryKey='little-days-pin-summary';
-const pinSummary=document.getElementById('pinSummary');
-function applyPinSummary(enabled){
-    pinSummary.checked=enabled;
-    document.documentElement.dataset.pinSummary=String(enabled);
-}
-pinSummary.onchange=()=>{
-    try{
-        localStorage.setItem(pinSummaryKey,pinSummary.checked?'on':'off');
-        applyPinSummary(pinSummary.checked);
-    }catch{
-        applyPinSummary(document.documentElement.dataset.pinSummary==='true');
-        showToast('设置保存失败，请检查本机存储空间');
-    }
-};
-const textSizeKey='little-days-text-size';
 const textSize=document.getElementById('textSize');
 function applyTextSize(value){
     textSize.value=['small','standard','large','extraLarge','system'].includes(value)?value:'standard';
     document.documentElement.dataset.size=textSize.value;
 }
-textSize.onchange=()=>{
-    try{
-        localStorage.setItem(textSizeKey,textSize.value);
-        applyTextSize(textSize.value);
-    }catch{
-        applyTextSize(document.documentElement.dataset.size);
-        showToast('字号保存失败，请检查本机存储空间');
-    }
-};
-const rangeMode = document.getElementById('rangeMode');
-const rangeKey = 'little-days-show-time-range';
-rangeMode.checked = localStorage.getItem(rangeKey) === 'on';
-function updateTimeExample(){
-    document.getElementById('rangeExample').textContent = '显示示例：' + (rangeMode.checked ? '08:00–08:10' : '08:00');
-}
-updateTimeExample();
-rangeMode.onchange = () => {
-    updateTimeExample();
-    localStorage.setItem(rangeKey, rangeMode.checked ? 'on' : 'off');
-    renderHistory();
-};
-document.getElementById('sleepSplit').onchange = event => {
-    const toggle = event.target;
-    const next = {...preferences, sleepSplit:toggle.checked};
-    try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(next));
-    } catch {
-        toggle.checked = preferences.sleepSplit === true;
-        showToast('设置保存失败，请检查本机存储空间');
-        return;
-    }
-    preferences = next;
-    renderHistory();
-};
 // Split only the display copies. Every segment keeps the original ID for editing.
 function calendarEntries(source){
     const result=[];
@@ -756,7 +703,7 @@ function renderHistory(){
     const day = rows.map(row=>row.record);
     const list = document.getElementById('historyContent');
     list.replaceChildren();
-    const split = preferences.sleepSplit === true && day.length > 0;
+    const split = false;
     list.classList.toggle('sleep-timeline',split);
     if (!day.length) list.innerHTML = '<p class="empty">当天还没有记录</p>';
     if (split) {
@@ -784,7 +731,7 @@ function renderHistory(){
         const details = sleepCell ? [sleepDurationLabel(minutes),r.side] :
             [title,side,r.amount ? Number((r.amount*slots).toFixed(6))+(compact?'ml':' ml') : '',r.needsEnd ? '结束时间待补' : duration,r.demo?'示例':''];
         let timeLabel = hm(r.at);
-        if ((sleepCell || rangeMode.checked) && !r.needsEnd && (r.endedAt || Number(r.minutes)>0)) {
+        if (sleepCell && !r.needsEnd && (r.endedAt || Number(r.minutes)>0)) {
             const end = grouped && countedDuration(r)===60000 ? new Date(row.lastMinute*60000)
                 : new Date(r.endedAt || (Date.parse(r.at)+Number(r.minutes)*60000));
             const endDate = dateKey(end)!==dateKey(r.at) ? end.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}) : '';
@@ -1349,5 +1296,5 @@ function showToast(s){let e=document.getElementById('toast');e.textContent=s;e.c
 load();</script>
 <script src="./web/milestones.js"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/v2.js?compare=19"></script>
+<script src="./web/v2.js?compare=20"></script>
 </body></html>
