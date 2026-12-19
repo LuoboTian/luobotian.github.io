@@ -18,10 +18,6 @@
 #growthHub #gPack{font-size:.86rem}
 #growthHub #gDone{padding:0 12px;background:var(--green);color:var(--paper);border-radius:13px}
 #growthHub #gDone svg,#growthHub #gDetails svg{width:17px;height:17px}
-.gLinks{display:flex;padding:5px 0;margin:10px 0 14px;background:var(--white);border-radius:17px}
-#growthHub .gLinks button{display:grid;place-items:center;align-content:center;gap:6px;position:relative;font-size:.85rem;flex:1;min-height:66px}
-.gLinks button+button:before{content:'';position:absolute;left:0;top:25%;height:50%;border-left:1px solid var(--line)}
-#growthHub .gLinks svg{width:24px;height:24px;color:var(--green)}
 #growthHub #storyAdd{display:flex;align-items:center;gap:5px;color:var(--green);font-size:.91rem;font-weight:600}
 .gModes{display:flex;gap:6px;margin-bottom:12px}
 #growthHub .gModes button,#storyPrompts button{background:var(--white);font-size:.84rem;padding:0 13px;border-radius:24px;min-height:35px}
@@ -45,7 +41,6 @@
 #storyPrompts{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 #storyPrompts button{padding:0 9px}
 #storyNote{width:100%;resize:vertical;border:none;min-height:100px;padding:14px;background:var(--white);color:var(--ink);font:inherit;border-radius:14px}
-#storySheet #removeStory{width:100%;color:#c06054}
 .gThumbs button{position:relative}
 .gThumbs span{position:absolute;right:2px;top:2px;background:#18231dc9;color:white;border-radius:50%;width:26px;line-height:26px}
 .gPick{display:block;position:relative;font-size:.91rem;color:var(--green);line-height:44px;cursor:pointer}
@@ -77,7 +72,6 @@
 .gSoon span,.archiveRow span{flex:1;color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gSoon small,.archiveRow small,#medicalArchive>small,#detailBody>small,#taskContext{color:var(--muted);font-size:.85rem}
 .gSoon+.gSoon{border-top:1px solid var(--line)}
-.gSoon+.gLinks{margin-top:0}
 #medicalArchive h2{margin:10px 0 6px}
 #medicalArchive #archiveAdd{color:var(--green);min-height:44px}
 #medicalArchive .gModes{margin:16px 0}
@@ -119,10 +113,8 @@
 #photoViewer button{z-index:1}
 #detailBody .gImages button{min-width:0}
 #detailBody .gImages:empty{display:none}
-#milestoneSheet #milestoneForm[data-action=complete] header button[type=submit]{background:var(--green);color:var(--paper);border-radius:14px;padding-inline:12px}
 #manageFiles{margin:auto auto 0;width:min(430px,100vw);border-radius:24px 24px 0 0;--ms-green:var(--green);--ms-muted:var(--muted);padding-bottom:max(16px,env(safe-area-inset-bottom))}
 #manageFiles .gPick{background:var(--white);border-radius:14px;text-align:center}
-#growthHub .gAttachment{font-size:.89rem;color:var(--green)}
 #detailBody .gImages button{overflow:hidden}
 #medicalArchive .archiveRow>small{font-size:.79rem;max-width:42%}
 #detailBody .documentThumbs{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 12px}
@@ -130,3 +122,56 @@
 #photoStrip>div{width:100vw;flex:none;overflow:auto;scroll-snap-align:start}
 #photoStrip img{scroll-snap-align:none;cursor:zoom-in}
 #photoStrip .zoomed img{width:225vw;max-width:none;max-height:none;height:auto;cursor:zoom-out}
+
+/* Growth overview and compact schedule */
+#growthHub #archiveLink,#growthHub #emptyPlan{width:100%;display:flex;align-items:center;gap:9px;background:var(--white);padding:14px;border-radius:16px;min-height:58px;margin:10px 0 14px;color:var(--green);text-align:left}
+#archiveLink b{font-size:1rem;color:var(--ink);flex:none}
+#archiveLink small{margin-left:auto;font-size:.82rem;color:var(--muted);text-align:right}
+#archiveLink i{font:1.25rem/1 sans-serif}
+#growthHub .gSoon+#archiveLink{margin-top:0}
+#growthHub #emptyPlan{font-size:.9rem;color:var(--muted)}
+#emptyPlan b{margin-left:auto;flex:none;color:var(--green)}
+#gFeed .healthLine{display:flex;align-items:center;gap:10px;padding:13px;background:var(--white);border-radius:14px;color:var(--green)}
+#gFeed .healthLine b{font-size:.93rem;color:var(--ink);font-weight:560}
+#gFeed .healthLine small{margin-left:auto;flex:none;font-size:.78rem}
+#medicalArchive .archiveRow em{font-size:.82rem;color:var(--green);font-style:normal}
+#milestonesView:not(.full) #planStates{display:none}
+#planStates{display:flex;gap:4px;border-radius:15px;padding:4px;background:var(--green-light);margin:6px 0}
+#planStates button{flex:1;min-height:40px;border-radius:12px;color:var(--muted);font-size:.92rem}
+#planStates button[aria-pressed=true]{background:var(--white);color:var(--green);font-weight:650}
+#milestonesView.full #milestoneFilters{background:none;gap:6px;padding:6px 0 0}
+#milestonesView.full #milestoneFilters button{background:var(--white);color:var(--ink);border-radius:22px;min-height:37px}
+#milestonesView.full #milestoneFilters button[aria-pressed=true],#milestonesView #newMilestone{background:var(--green);color:var(--paper)}
+#milestonesView.full .ms-item{min-height:60px;gap:9px}
+#milestonesView .ms-group.done .ms-info b{color:var(--ink)}
+#milestonesView.full .ms-icon{width:32px;height:32px;border-radius:12px}
+.night .overdue :is(h3,.ms-delta){color:#f4aca1}
+#milestonesView.full .ms-group h3{font-size:.94rem}
+#milestonesView.full footer{margin-top:16px}
+/* Keep actions below the form, above the safe area when the form scrolls. */
+:root{--danger-text:#b43937}
+.night{--danger-text:#ffaaa2}
+.editActions{position:sticky;bottom:0;z-index:2;padding:10px 0 0;background:var(--paper)}
+/* Cover scrollable content below the sticky buttons, including the safe area. */
+.editActions{box-shadow:0 48px 0 var(--paper)}
+#formBody:has(.entryFields) .editActions :is(.delete-record,#deleteRoutineLog,#removeMeasure):not([hidden]){
+    color:var(--danger-text);margin:8px 0 0
+}
+.ms-panel:has(.editActions){scroll-padding-bottom:118px}
+:is(#storySheet,#milestoneSheet,#milestonePlan,#manageFiles) header [data-close]{font-size:1.35rem;min-width:44px;text-align:center;border-radius:50%;color:var(--muted)}
+.ms-panel header{z-index:3}
+body :is(.editActions,.crop-actions) :is(.save,#saveKin):not([hidden]),#formBody :is(#saveFeeding,#saveLayout,#saveName){
+    display:block;background:var(--green);color:var(--paper);width:100%;min-height:48px;text-align:center;border:0;border-radius:15px;padding:10px;font-size:1rem;font-weight:620
+}
+body .editActions .save{margin:0}
+body .editActions .save:disabled{opacity:.48}
+body :is(#formBody,#kin,#milestoneSheet,#storySheet,.sheet) :is(.delete-record,#deleteRoutineLog,#removeMeasure,#removeStory,#deleteMilestone,#removeKin,#retireRoutine,#confirmRemove):not([hidden]){
+    display:block;min-height:44px;width:100%;margin:8px 0 0;padding:0;background:transparent;border:0;box-shadow:none;color:var(--danger-text);font:inherit;font-size:.94rem;font-weight:450;text-align:center
+}
+#milestoneSheet #deleteMilestone[hidden],#storySheet #removeStory[hidden]{display:none}
+#toast.show #undo{min-height:44px;min-width:48px}
+@media(max-width:355px){
+    #archiveLink small{font-size:.76rem}
+    #growthHub #archiveLink{padding-inline:10px;gap:6px}
+    #gFeed .healthLine{padding:10px;gap:7px}
+}

@@ -7,7 +7,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
     const archive=icon('M3 6h7l2 2h9v12H3z M9 14h6m-3-3v6');
     const health=m=>!m.story&&m.type!=='other';
     const photos=m=>m?.photos??(m?.sampleSmile?['./web/first-smile.jpg']:[]);
-    const modes={all:'全部',story:'瞬间',health:'健康',other:'其他'};
+    const modes={all:'全部',story:'成长瞬间',health:'健康记录'};
     let mode='all',healthDraft;
     function age(day){
         const birth=profile.birthDate;
@@ -121,6 +121,14 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         }
         dlg.showModal();dlg.scrollTop=0;
     }
+    function readingSummary(m){
+        if(m.type!=='checkup')return '';
+        const api=window.checkupReadings;
+        return api.metrics.flatMap(metric=>{
+            const value=api.get(metric,m.day)??m.readings?.[metric.key];
+            return value==null?[]:[metric.name+' '+value+' '+metric.unit];
+        }).join(' · ');
+    }
     function drawArchive(items){
         const root=$('medicalArchive');
         const all=items.filter(m=>m.status==='done'&&health(m)).sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time));
@@ -138,8 +146,11 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             }
             const b=document.createElement('button');
             b.className='archiveRow';
-            const n=m.reports?.length||0;
-            b.innerHTML=icon(types[m.type][2])+'<span><b>'+esc(m.title)+'</b><small>'+m.day.slice(5).replace('-','/')+(m.place?' · '+esc(m.place):'')+'</small></span><small>'+(n?reportNames[m.type]+' '+n+' 张 ':'')+'›</small>';
+            const n=m.reports?.length||0,summary=readingSummary(m);
+            b.innerHTML=icon(types[m.type][2])+'<span><b>'+esc(m.title)+'</b><small>'+m.day.slice(5).replace('-','/')+
+                (m.place?' · '+esc(m.place):'')+'</small>'+
+                (n?'<em>'+reportNames[m.type]+' · '+n+' 张</em>':'')+
+                (summary?'<small>'+esc(summary)+'</small>':'')+'</span><small>›</small>';
             b.onclick=()=>detail(m);root.append(b);
         }
         if(!month)root.insertAdjacentHTML('beforeend','<p>暂无记录，完成后会自动归档。</p>');
@@ -154,11 +165,16 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         const upcoming=open.find(m=>m.day>=today())||open.at(-1);
         const late=open.filter(m=>m.day<today()).length;
         const nearby=open.filter(m=>m!==upcoming&&m.day>=today()&&ordinal(m.day)-ordinal(today())<=7).slice(0,2);
-        const shortcuts=[['vaccine',icon(types.vaccine[2]),'疫苗接种'],['checkup',icon(types.checkup[2]),'儿童体检'],['health',archive,'健康档案']];
+        const done=items.filter(m=>m.status==='done'&&health(m));
+        const stats=['vaccine','checkup','visit'].map(k=>[types[k][0],done.filter(m=>m.type===k).length])
+            .filter(([,n])=>n).map(([label,n])=>label+' '+n+' 次').join(' · ');
+        const hasPlans=items.some(m=>!m.story);
+        const empty=hasPlans?'<button id="emptyPlan">暂无近期安排 <b>＋ 添加</b></button>':
+            '<button id="emptyPlan">'+calendar+'<span>按生日选择体检和疫苗节点</span><b>生成计划 ›</b></button>';
         $('allDays').textContent=late?'待核对 '+late+' · 全部 ›':'全部安排 ›';
-        hub.innerHTML=(upcoming?appointment(upcoming):'<button id="emptyPlan">暂无近期安排，按生日选择参考计划 ›</button>')+
+        hub.innerHTML=(upcoming?appointment(upcoming):empty)+
             nearby.map((m,i)=>'<button class="gSoon" data-soon="'+i+'">'+icon(types[m.type][2])+'<span>'+esc(m.title)+'</span><small>'+when({day:m.day}).split('  ')[0]+' ›</small></button>').join('')+
-            '<div class="gLinks">'+shortcuts.map(([k,image,title])=>'<button data-link="'+k+'">'+image+title+'</button>').join('')+'</div>'+
+            '<button data-link="health" id="archiveLink">'+archive+'<b>健康档案</b><small>'+(stats||'查看报告和接种记录')+'</small><i>›</i></button>'+
             '<div class="gHeading"><h3>成长足迹</h3><button id="storyAdd">'+album+'记瞬间</button></div>'+
             '<div class="gModes">'+Object.entries(modes).map(([key,title])=>'<button data-mode="'+key+'" aria-pressed="'+(mode===key)+'">'+title+'</button>').join('')+'</div><div id="gFeed"></div>';
         hub.querySelectorAll('[data-soon]').forEach(b=>b.onclick=()=>detail(nearby[b.dataset.soon]));
@@ -166,33 +182,31 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             $('gDetails').onclick=()=>detail(upcoming);
             $('gPack').onclick=()=>detail(upcoming);
             $('gDone').onclick=()=>edit(upcoming,'complete');
-        }else $('emptyPlan').onclick=showPlan;
-        hub.querySelectorAll('[data-link]').forEach(b=>b.onclick=()=>{
-            if(b.dataset.link==='health'){
-                archiveMode='all';$('milestonesView').classList.add('archive');drawArchive(items);
-                document.querySelector('.diary-content').scrollTop=0;window.scrollTo(0,0);
-            }else window.openGrowthList(b.dataset.link);
-        });
+        }else $('emptyPlan').onclick=hasPlans?()=>edit():showPlan;
+        $('archiveLink').onclick=()=>{
+            archiveMode='all';$('milestonesView').classList.add('archive');drawArchive(items);
+            document.querySelector('.diary-content').scrollTop=0;window.scrollTo(0,0);
+        };
         $('storyAdd').onclick=()=>story();
         hub.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;render();});
-        const events=items.filter(m=>m.status==='done'&&(mode==='all'||(mode==='health'?health(m):mode==='story'?m.story:!m.story&&m.type==='other')))
+        const events=items.filter(m=>m.status==='done'&&(mode==='all'||(mode==='health'?health(m):!health(m))))
             .sort((a,b)=>(b.day+b.time).localeCompare(a.day+a.time));
         const feed=$('gFeed');
         for(const m of events){
             const row=document.createElement('article'),pics=m.story?photos(m):m.reports||[];
             const stamp=when({day:m.day}).split('  ')[0];
             row.className=health(m)?'gHealth':'gLife';
-            row.innerHTML='<button class="gText"><small>'+stamp+(age(m.day)?' · '+age(m.day):'')+
-                '<em>'+(m.story?'瞬间':types[m.type][0])+' ›</em></small><b>'+esc(titleFor(m))+'</b>'+
-                (m.note?'<span>'+esc(m.note)+'</span>':'')+'</button>';
-            row.firstChild.onclick=()=>detail(m);
-            if(pics.length&&health(m)){
-                const attachment=document.createElement('button');
-                attachment.className='gAttachment';
-                attachment.textContent=reportNames[m.type]+' · '+pics.length+' 张 ›';
-                attachment.onclick=()=>viewPhoto(pics,0);
-                row.append(attachment);
-            }else if(pics.length)row.append(gallery(pics));
+            const date=stamp+(age(m.day)?' · '+age(m.day):'');
+            row.innerHTML='<button class="gText"><small>'+date+'<em>'+(m.story?'瞬间':types[m.type][0])+' ›</em></small></button>';
+            const text=row.firstChild;
+            text.onclick=()=>detail(m);
+            if(health(m)){
+                text.insertAdjacentHTML('beforeend','<span class="healthLine">'+icon(types[m.type][2])+'<b>'+esc(titleFor(m))+
+                    '</b><small>'+(pics.length?reportNames[m.type]+' '+pics.length+' 张':'已完成')+'</small></span>');
+            }else{
+                text.insertAdjacentHTML('beforeend','<b>'+esc(titleFor(m))+'</b>'+(m.note?'<span>'+esc(m.note)+'</span>':''));
+                if(pics.length)row.append(gallery(pics));
+            }
             feed.append(row);
         }
         if(!events.length)feed.innerHTML='<p>'+(mode==='health'?'完成体检、接种或复诊后，会自动出现在这里。':'还没有这类足迹。')+'</p>';
@@ -222,7 +236,10 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
                     if(!draft[i+delta])continue;
                     const move=document.createElement('button');move.type='button';move.textContent=label;move.onclick=()=>swap(delta);tile.append(move);
                 }
-                b.onclick=()=>{draft.splice(i,1);paint();};
+                b.onclick=()=>{
+                    if(photos(item).includes(src)&&!confirm('移除这张照片？保存后生效。'))return;
+                    draft.splice(i,1);paint();
+                };
                 strip.append(tile);
             });
         }
@@ -268,14 +285,18 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             b.onclick=()=>title.value=text;$('storyPrompts').append(b);
         }
         $('removeStory').hidden=!item;
-        $('removeStory').onclick=()=>{if(confirm('删除这条成长瞬间和照片？')){remove(item);save();dialog.close();render();}};
+        $('removeStory').onclick=()=>remove(item,dialog);
+        dialog.querySelector('[type=submit]').textContent=item?'保存修改':'保存瞬间';
         $('storyForm').onsubmit=e=>{
             e.preventDefault();
             if(!title.value.trim()&&!note.value.trim()&&!draft.length){alert('请写下文字或添加一张照片');return;}
             const m={title:title.value.trim(),note:note.value.trim(),day:date.value,photos:draft};
             if(item)Object.assign(item,m);
             else add({...m,id:crypto.randomUUID(),story:true,type:'other',status:'done',time:'',pack:[]});
-            save();dialog.close();mode='all';render();showToast('已保存成长瞬间');
+            save();dialog.close();mode='all';
+            if($('milestonesView').classList.contains('full'))$('returnGrowth').click();
+            else render();
+            showToast('已保存成长瞬间');
         };
         dialog.showModal();dialog.scrollTop=0;
     }

@@ -256,11 +256,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=25"><link rel="stylesheet" href="./web/compare.css?compare=25"><link rel="stylesheet" href="./web/diary-tools.css?v=25"><link rel="stylesheet" href="./web/growth.css?v=27"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=25"><link rel="stylesheet" href="./web/compare.css?compare=25"><link rel="stylesheet" href="./web/diary-tools.css?v=25"><link rel="stylesheet" href="./web/growth.css?v=28"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.7</button></div>
+<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.8</button></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -289,6 +289,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
     <button id="newMilestone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>添加</button>
   </header>
   <button id="planShortcut">按生日选择体检和疫苗计划 ›</button>
+  <div id="planStates" role="group" aria-label="按进度筛选"></div>
   <div id="milestoneFilters" aria-label="按类型筛选" role="group"></div>
   <div id="milestoneList"></div><section id="medicalArchive"></section>
   <footer><label><input type="checkbox" id="keepGrowth"> 本机保留成长记录</label> <button id="resetMilestones">重置示例</button></footer>
@@ -343,7 +344,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 <div class="crop-actions"><button class="chip" onclick="document.getElementById('cropDialog').close()">取消</button><button class="save" id="applyCrop">使用头像</button></div></dialog>
 <dialog class="ms-panel" id="storySheet" aria-labelledby="storyHeading">
 <form id="storyForm">
-<header><button type="button" data-close>取消</button><h2 id="storyHeading">成长瞬间</h2><button type="submit">保存</button></header>
+<header><h2 id="storyHeading">成长瞬间</h2><button type="button" data-close aria-label="关闭">×</button></header>
 <div class="ms-fields">
 <label>标题<input id="storyTitle" maxlength="48" placeholder="选填"></label>
 <button type="button" id="storyDate" class="ms-date"><b>日期</b><span></span></button>
@@ -351,12 +352,12 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 <div id="storyPrompts"></div>
 <textarea id="storyNote" placeholder="写下当时的小细节…" maxlength="500" aria-label="文字"></textarea>
 <div id="storyPhotos"></div>
-<button type="button" id="removeStory">删除这条足迹</button>
+<div class="editActions"><button class="save" type="submit">保存</button><button type="button" id="removeStory">删除这条足迹</button></div>
 </form></dialog>
 <dialog id="photoViewer" aria-label="查看照片"><button aria-label="关闭">×</button><div id="photoStrip"></div><output></output></dialog>
 <dialog id="manageFiles" class="ms-panel" aria-labelledby="filesHeading">
-<header><button data-close>取消</button><h2 id="filesHeading">附件</h2><button id="saveFiles">保存</button></header>
-<p id="filesContext"></p><div id="fileDraft"></div></dialog>
+<header><h2 id="filesHeading">附件</h2><button type="button" data-close aria-label="关闭">×</button></header>
+<p id="filesContext"></p><div id="fileDraft"></div><div class="editActions"><button class="save" id="saveFiles">保存</button></div></dialog>
 <dialog id="growthDetail" class="ms-panel" aria-labelledby="gDetailTitle">
 <header><button data-close>关闭</button><h2 id="gDetailTitle">事项详情</h2><button id="editDetail">编辑</button></header>
 <div id="detailBody"></div></dialog>
@@ -370,15 +371,15 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
   </div>
 </dialog>
 <dialog id="milestonePlan" class="ms-panel" aria-labelledby="planHeading">
-  <header><button data-close>取消</button><h2 id="planHeading">参考计划</h2><button id="applyPlan">添加</button></header>
+  <header><h2 id="planHeading">参考计划</h2><button type="button" data-close aria-label="关闭">×</button></header>
   <button id="planBirthday" class="ms-date">出生日期<span></span></button>
   <p id="birthdaySource"></p>
   <p>仅列出部分节点。请按接种证、既往剂次和当地门诊通知核对日期。<a href="https://dghb.dg.gov.cn/zsjg/dzsjbyfkzzx/jkzt/mygh/ymjzxgzs/content/post_4543026.html" target="_blank" rel="noopener">接种参考</a></p><div id="planRows"></div>
-  <p>点日期可改期。参考<a href="https://www.nhc.gov.cn/ewebeditor/uploadfile/2017/04/20170417104506514.pdf#page=33" target="_blank" rel="noopener">儿童健康管理服务规范</a>，42 天复诊可选。以当地儿保机构安排为准。</p>
+  <p>点日期可改期。参考<a href="https://www.nhc.gov.cn/ewebeditor/uploadfile/2017/04/20170417104506514.pdf#page=33" target="_blank" rel="noopener">儿童健康管理服务规范</a>，42 天复诊可选。以当地儿保机构安排为准。</p><div class="editActions"><button class="save" id="applyPlan">添加</button></div>
 </dialog>
 <dialog id="milestoneSheet" class="ms-panel" aria-labelledby="milestoneHeading">
   <form id="milestoneForm">
-    <header><button type="button" data-close>取消</button><h2 id="milestoneHeading">添加安排</h2><button type="submit">保存</button></header>
+    <header><h2 id="milestoneHeading">添加安排</h2><button type="button" data-close aria-label="关闭">×</button></header>
     <div id="taskContext"></div>
     <input type="hidden" id="milestoneStatus">
     <div id="milestoneTypes" role="group" aria-label="事项类型"></div>
@@ -403,7 +404,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
     </div>
     </details>
     <button type="button" id="skipTask">跳过本次安排</button>
-    <button id="deleteMilestone" type="button">删除事项</button>
+    <div class="editActions"><button class="save" type="submit">保存</button><button id="deleteMilestone" type="button">删除事项</button></div>
   </form>
 </dialog>
 <dialog id="monthDialog" aria-labelledby="monthTitle">
@@ -995,7 +996,7 @@ if(k==='sleep'||k==='tummy'){
             '<div class="sleep-total"><span id="sleepTotal"></span><button id="nextDay" hidden>结束设为次日</button></div>'+
             '<div class="field"><label for="position">睡姿</label><select id="position"><option value="">未标记</option><option>左侧</option><option>右侧</option><option>仰卧</option></select></div>'
             : '<div class="field"><label for="minutes">时长（分钟）</label><input type="number" min="0" step="any" id="minutes"></div>')+
-        '<button class="save" id="saveActivity">'+(running?'结束并保存':existing?'保存修改':'保存记录')+'</button>'+(existing?'<button class="save delete-record" onclick="deleteRecord()">删除这条记录</button>':'');
+        '<button class="save" id="saveActivity">'+(running?'结束并保存':existing?'保存修改':'保存记录')+'</button>'+(existing?'<button class="delete-record" onclick="deleteRecord()">删除这条记录</button>':'');
     window.entryCard(k,existing,sleep?'睡眠':'练习趴');
     const minutes=document.getElementById('minutes'), position=document.getElementById('position');
     if(minutes){minutes.required=true;minutes.min='0.01';minutes.value=existing?.minutes||'';}
@@ -1057,7 +1058,7 @@ const fields=k==='feed'?`
 `:`<div class="field"><label>尿布情况</label><div class="chips"><button class="chip" data-group="detail" onclick="pick(this)">小便</button><button class="chip selected" data-group="detail" onclick="pick(this)">大便</button><button class="chip" data-group="detail" onclick="pick(this)">都有</button><button class="chip" data-group="detail" onclick="pick(this)">干爽</button></div></div>`;
 document.getElementById('formBody').innerHTML=fields+timeField(existing?.at||entryDate(),'eventTime','发生时间')+`
     <button class="save" onclick="saveManual()">${existing?'保存修改':k==='feed'?'保存喂养记录':'保存尿布记录'}</button>
-    ${existing?'<button class="save delete-record" onclick="deleteRecord()">删除这条记录</button>':''}`;
+    ${existing?'<button class="delete-record" onclick="deleteRecord()">删除这条记录</button>':''}`;
 if(k==='feed'){
     const field=document.getElementById('eventTime').parentElement;
     field.querySelector('label').textContent='开始时间';
@@ -1139,20 +1140,26 @@ function closeSheet(){window.dispatchEvent(new Event("diary-close"));document.ge
 function deleteRecord(){
     removeWithUndo(records.find(r=>r.id===editingId));
 }
-function removeWithUndo(record){
-    if(!record||!confirm('删除 '+dateKey(record.at)+' '+hm(record.at)+' 的这条记录？'))return;
-    const index=records.indexOf(record);
-    records.splice(index,1);
-    closeSheet();persist();showToast('记录已删除');
-    const undo=document.createElement('button');
+function offerUndo(message,restore){
+    showToast(message);
+    const toast=document.getElementById('toast'),undo=document.createElement('button');
     undo.textContent='撤销';undo.id='undo';
-    undo.onclick=()=>{
-        records.splice(index,0,record);
-        persist();showToast('已恢复记录');
-    };
-    document.getElementById('toast').append(undo);
+    undo.onclick=()=>{undo.remove();restore();};
+    toast.append(undo);
     clearTimeout(toastTimer);
-    toastTimer=setTimeout(()=>document.getElementById('toast').classList.remove('show'),5000);
+    toastTimer=setTimeout(()=>{undo.remove();toast.classList.remove('show');},5000);
+}
+function removeWithUndo(record){
+    const index=records.indexOf(record);
+    if(index<0)return;
+    const source=records;
+    source.splice(index,1);
+    closeSheet();persist();
+    offerUndo(record.type==='measurement'?'测量已删除':'记录已删除',()=>{
+        if(source!==records)return showToast('当前日记已切换');
+        source.splice(index,0,record);
+        persist();showToast('已恢复记录');
+    });
 }
 function parseUtterance(text){let s=text.replace(/\s+/g,''),n=s.match(/(\d+(?:\.\d+)?)\s*(?:毫升|ml)/i),out=[];if(/喝|喂|奶/.test(s)){out.push({type:'feed',side:sideFromSpeech(s),method:(sideFromSpeech(s)||/母乳|亲喂/.test(s))?'母乳':'奶瓶',amount:n?Number(n[1]):0,milk:/配方|配方奶/.test(s)?'配方奶':(/母乳/.test(s)?'母乳':''),at:now().toISOString()})}let poop=/大便|便便|拉屎|臭臭/.test(s),pee=/小便|尿尿|嘘嘘/.test(s),diaper=/尿布|尿不湿|换片|换尿布/.test(s);if(poop||pee||diaper){let dry=/干爽|没尿|没有排泄|没有大小便/.test(s);out.push({type:'diaper',detail:poop&&pee?'都有':poop?'大便':pee?'小便':dry?'干爽':'未注明',at:now().toISOString()})}return out}
 const timerKey = 'little-days-active-feed';
@@ -1323,9 +1330,9 @@ function writeDiaryValues(values, failureMessage){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showToast(s){if(window.twinName && /记录|已开始|已保存|已完成|已更新|喂养已结束/.test(s))s=window.twinName+' · '+s;let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2200)}
 load();</script>
-<script src="./web/growth.js?v=27"></script>
-<script src="./web/milestones.js?compare=27"></script>
+<script src="./web/growth.js?v=28"></script>
+<script src="./web/milestones.js?compare=28"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/diary-tools.js?v=27"></script>
-<script src="./web/v2.js?compare=27"></script>
+<script src="./web/diary-tools.js?v=28"></script>
+<script src="./web/v2.js?compare=28"></script>
 </body></html>

@@ -37,11 +37,11 @@ const milestones = (() => {
     const missing = list => list.filter(row=>!row.packed).map(row=>row.label);
     let packing, previousBirthday = profile.birthDate;
     let planBirthday, draftPlan;
-    let filter = 'all', editing, type;
+    let filter = 'all', stage='open', editing, type;
     let currentChild=0;
     let items = samples();
     const hub=createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,target,edit,showPlan,chooseDate,
-        add:m=>items.unshift(m),remove:m=>{items=items.filter(i=>i!==m);},render,save:saveLocal,keep:()=>imported?null:kept.has(currentChild)});
+        add:m=>items.unshift(m),remove:deleteItem,render,save:saveLocal,keep:()=>imported?null:kept.has(currentChild)});
 
     function samples(child=currentChild) {
         const today = now();
@@ -134,34 +134,24 @@ const milestones = (() => {
         hub.draw(items);
         const rows = items.filter(item => !item.story && (filter === 'all' || filter === item.type))
             .sort((a,b) => (a.day+a.time).localeCompare(b.day+b.time));
-        const upcoming = rows.filter(item => item.status==='booked' && item.day >= today);
-        const next = upcoming.shift();
+        const labels={open:'待处理',done:'已完成',skip:'已跳过'};
+        byId('planStates').replaceChildren(...Object.entries(labels).map(([key,label])=>{
+            const btn=document.createElement('button');
+            btn.textContent=label;btn.dataset.stage=key;
+            btn.setAttribute('aria-pressed',key===stage);
+            btn.onclick=()=>{stage=key;render();};
+            return btn;
+        }));
         list.replaceChildren();
-        if (next) {
-            const hero = document.createElement('button');
-            hero.className = 'ms-next';
-            hero.innerHTML = '<small>'+calendar+'下一件事 · '+countdown(next)+'</small>'+
-                '<strong>'+escapeHtml(next.title)+'</strong><time>'+when(next)+'</time>'+
-                (next.place||next.note ? '<span class="ms-note">'+escapeHtml(next.place||next.note)+'</span>' : '');
-            hero.onclick = () => hub.detail(next);
-            list.append(hero);
-            if (next.pack.length) {
-                const pending = missing(next.pack);
-                const bag = document.createElement('button');
-                bag.className = 'ms-bag';
-                bag.innerHTML = icon('M4 8h16l1 13H3L4 8Zm5 2V6a3 3 0 0 1 6 0v4')+
-                    '<span>'+(pending.length ? '还需带：'+escapeHtml(pending.join('、')) : '物品已备齐')+'</span>'+
-                    '<small>'+(next.pack.length-pending.length)+'/'+next.pack.length+'</small>';
-                bag.onclick=()=>hub.detail(next);
-                list.append(bag);
-            }
-        }
-        group('已逾期',rows.filter(item => item.status==='booked' && item.day < today),'overdue');
-        group('接下来',upcoming,'upcoming');
-        group('待预约',rows.filter(item => item.status==='pending'),'pending');
-        group('已完成',rows.filter(item => item.status==='done').reverse(),'done');
-        group('已跳过',rows.filter(item => item.status==='skip').reverse(),'skip');
-        if (!rows.length) list.innerHTML = '<p class="ms-empty">还没有事项，点右上角添加</p>';
+        if(stage==='open'){
+            const week=shift(today,7);
+            const booked=rows.filter(i=>i.status==='booked');
+            group('需要处理',rows.filter(i=>['booked','pending'].includes(i.status)&&i.day<today),'overdue');
+            group('未来 7 天',booked.filter(i=>i.day>=today&&i.day<=week),'upcoming');
+            group('之后',booked.filter(i=>i.day>week),'later');
+            group('待预约',rows.filter(i=>i.status==='pending'&&i.day>=today),'pending');
+        }else group(labels[stage],rows.filter(i=>i.status===stage).reverse(),stage);
+        if(!list.childElementCount)list.innerHTML='<p class="ms-empty">暂无'+labels[stage]+'的安排</p>';
 
         function group(title, entries, state) {
             if (!entries.length) return;
@@ -174,7 +164,7 @@ const milestones = (() => {
                 const [label,,path] = types[item.type];
                 button.innerHTML = '<span class="ms-icon '+item.type+'" aria-label="'+label+'">'+icon(path)+'</span>'+
                     '<span class="ms-info"><b>'+escapeHtml(item.title)+'</b><time>'+when(item)+'</time></span>'+
-                    '<span class="ms-delta">'+(state==='done' ? check : state==='pending' ? '参考日期' : state==='skip' ? '已跳过' : countdown(item))+'</span>';
+                    '<span class="ms-delta">'+(state==='done' ? check : item.status==='pending' ? '参考日期' : state==='skip' ? '已跳过' : countdown(item))+'</span>';
                 button.onclick = () => hub.detail(item);
                 section.lastElementChild.append(button);
             }
@@ -202,7 +192,7 @@ const milestones = (() => {
 
     function planCount() {
         const count=draftPlan.filter(row=>row.selected).length;
-        byId('applyPlan').textContent='添加 '+count;
+        byId('applyPlan').textContent=count?'添加 '+count+' 项安排':'选择要添加的安排';
         byId('applyPlan').disabled=!count;
     }
 
@@ -372,7 +362,7 @@ const milestones = (() => {
         const heading={complete:'完成'+types[item?.type||'other'][0],move:item?.status==='pending'?'确认预约':'修改日期和时间',past:'补记已完成事项'};
         if(item?.type==='other')heading.complete='完成安排';
         byId('milestoneHeading').textContent=heading[action]||(item?(done?'编辑记录':'编辑安排'):'新增安排');
-        form.querySelector('[type=submit]').textContent=action==='complete'?'确认完成':'保存';
+        form.querySelector('[type=submit]').textContent=action==='complete'?'确认完成':action==='move'?'确认日期':item?'保存修改':done?'保存记录':'保存安排';
         type=item?.type||(filter==='all'?(action==='past'?'checkup':'other'):filter);
         name.value=item?.title||'';
         name.setCustomValidity('');
@@ -407,7 +397,7 @@ const milestones = (() => {
     }
     byId('skipTask').onclick=()=>{
         if(!editing||!confirm('跳过这次安排？之后可从全部安排重新预约。'))return;
-        editing.status='skip';editing.auto=false;
+        stage='skip';editing.status='skip';editing.auto=false;
         saveLocal();sheet.close();render();showToast('已跳过');
     };
 
@@ -418,13 +408,28 @@ const milestones = (() => {
     byId('planShortcut').onclick=byId('createPlan').onclick=showPlan;
     byId('logPast').onclick=()=>edit(null,'past');
     byId('writeMilestone').onclick=()=>edit();
-    byId('deleteMilestone').onclick=()=>{
-        if (!editing || !confirm('删除「'+editing.title+'」？')) return;
-        items=items.filter(item=>item!==editing);
-        saveLocal();sheet.close();
-        render();
-        showToast('已删除事项');
-    };
+    function deleteItem(item,dialog){
+        const source=items,index=items.indexOf(item);
+        if(index<0)return;
+        const count=(item.photos?.length??(item.sampleSmile?1:0))+(item.reports?.length||0);
+        const medical=item.status==='done'&&item.type!=='other';
+        const title=item.title||(item.story?'成长瞬间':'安排');
+        if(count||medical){
+            const message=['删除「'+title+'」？'];
+            if(medical)message.push('健康档案和成长足迹中的这条记录将一并删除。');
+            if(count)message.push('同时删除 '+count+' 张照片或报告。');
+            if(item.type==='checkup')message.push('首页已保存的测量数据会保留。');
+            if(!confirm(message.join('\n')))return;
+        }
+        source.splice(index,1);
+        dialog.close();saveLocal();render();
+        if(count||medical)return showToast('已删除「'+title+'」');
+        offerUndo(item.story?'足迹已删除':'安排已删除',()=>{
+            if(source!==items)return showToast('当前日记已切换');
+            source.splice(index,0,item);saveLocal();render();showToast('已恢复「'+title+'」');
+        });
+    }
+    byId('deleteMilestone').onclick=()=>deleteItem(editing,sheet);
     byId('milestoneForm').onsubmit=event=>{
         event.preventDefault();
         if (!name.value.trim()) {
@@ -447,6 +452,7 @@ const milestones = (() => {
         }
         if (original) Object.assign(original,item);
         else items.push(item);
+        stage=['done','skip'].includes(item.status)?item.status:'open';
         if (filter!=='all') filter=type;
         saveLocal();sheet.close();
         hub.reset();
@@ -531,5 +537,10 @@ const milestones = (() => {
         if(lists[1])diaries.set(1,{items:lists[1]});
         render();
     }
-    return {render,switchChild,snapshot,restore,list(key){filter=key;render();}};
+    function nextAppointment(){
+        const next=items.filter(i=>i.status==='booked'&&i.day>=dateKey(now()))
+            .sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time))[0];
+        return next&&{title:next.title,time:when(next)};
+    }
+    return {render,switchChild,snapshot,restore,nextAppointment,list(key){stage='open';filter=key;render();}};
 })();
