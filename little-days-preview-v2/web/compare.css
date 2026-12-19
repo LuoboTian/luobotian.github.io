@@ -119,3 +119,71 @@ html.night{
 .routine-link .line{width:17px;height:17px}
 #visibleItems h3{font-size:.92rem;margin:18px 0 4px}
 #routineForm .itemGrid label{min-width:0}
+
+/* Shared controls stay accessible regardless of section order. */
+#recordsView .diary-tools .add-record{display:block;min-width:75px}
+#recordsView .diary-tools .calendar-strip{width:auto;flex:1}
+#viewBar{display:flex;align-items:center;gap:10px;margin-bottom:5px;flex:none}
+#viewBar .switcher{flex:1;margin:0}
+#viewBar #settingsItems,.sheetBack,.manageButtons button,.layoutRow button,.pickerGrid button,.pickerLinks button,.recentRow,.plainAction{
+    border:0;background:none;color:var(--green);font:inherit;min-height:44px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0
+}
+#viewBar #settingsItems{font-size:.87rem;padding:0 6px;font-weight:550}
+#dashboard section{margin:0}
+#dashboard section+section{margin-top:5px}
+#dashboard .blockTitle{gap:4px}
+#dashboard button.fold{display:flex;flex:1;align-items:center;min-width:0;min-height:45px;gap:8px;justify-content:flex-start;color:var(--ink);font-size:.96rem}
+#dashboard .fold b{font-weight:620;flex:none}
+#dashboard .fold small{font-size:.78rem;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--green)}
+#dashboard .fold .line{width:17px;height:17px;color:var(--muted);transform:rotate(90deg);flex:none}
+#dashboard .fold[aria-expanded=false] .line{transform:rotate(-90deg)}
+#dashboard .fold[aria-expanded=false] small{margin-left:auto;color:var(--muted)}
+#dashboard section:has([aria-expanded=false].fold){border-bottom:1px solid var(--line)}
+#dashboard #careToggle .line{margin-left:auto}
+#dashboard #careToggle[aria-expanded=false] .line{margin-left:0}
+#dashboard #careToggle[aria-expanded=false] .meter{display:none}
+#dashboard .meter{flex:none}
+#dashboard #mode{min-height:33px}
+#dashboard #growthContent #homeGrowth{margin-top:0}
+#recordsView.inHistory #viewBar #settingsItems{display:none}
+#dashboard [hidden],#recentEdit[hidden]{display:none}
+.manageButtons,.pickerLinks,.layoutRow,.recentRow{display:flex;gap:8px;align-items:center}
+.manageButtons button{flex:1;background:var(--green-light);border-radius:14px;font-size:.93rem;font-weight:600;min-height:48px}
+.manageButtons #newRoutine{background:var(--green);color:var(--paper)}
+.layoutRow{background:var(--white);padding:6px 10px;margin-bottom:7px;border-radius:15px;gap:1px}
+.layoutRow b{flex:1;font-size:.92rem}
+.layoutRow button{min-width:40px;font-size:1.2rem}
+.layoutRow button:disabled{opacity:.25}
+.layoutRow [data-fold]{font-size:.82rem;background:var(--green-light);border-radius:12px;min-height:36px;padding:0 8px}
+.plainAction{width:100%;margin-top:8px;font-size:.9rem}
+.sheet:has(.sheetBack){position:relative}
+.sheet:has(.sheetBack) .sheet-head{padding-left:33px}
+.sheetBack{position:absolute;top:21px;left:10px;width:44px}
+.sheet:has(.sheetBack) #formTitle{font-size:1.1rem}
+#recordPicker h3{font-size:.9rem;margin:16px 0 9px}
+.pickerGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pickerGrid button{color:var(--text);border-radius:15px;background:var(--tone);flex-direction:column;padding:9px 3px;font-size:.87rem;font-weight:570;overflow-wrap:anywhere}
+.pickerGrid button span{max-width:100%}
+.pickerGrid button:active,.recentRow:active{opacity:.65}
+.pickerGrid .art{width:32px;height:32px}
+.pickerGrid small{font-size:.7rem;font-weight:400}
+.pickerLinks button{flex:1;font-size:.83rem}
+.recentRow{width:100%;justify-content:space-between;text-align:left;border-bottom:1px solid var(--line);min-height:57px;font-size:.86rem}
+.recentRow span{flex:none;color:var(--muted)}
+.recentRow b{margin-left:auto;font-weight:550;color:var(--ink);overflow-wrap:anywhere;text-align:right}
+#recentEdit{font-size:.9rem;min-height:41px}
+#formBody :is(#deleteRoutineLog,.delete-record,#removeMeasure){color:#ac4943;background:none;font-size:.9rem;font-weight:500;border:none;min-height:44px;margin:6px 0 0;width:100%}
+.night #formBody :is(#deleteRoutineLog,.delete-record,#removeMeasure){color:#efa59d}
+#toast.show #undo{pointer-events:auto;min-height:36px}
+@media(max-width:365px){#dashboard button.fold{gap:4px}#dashboard .fold small{font-size:.74rem}.layoutRow{padding-inline:6px}}
+#dashboard section+section{margin-top:0}
+#tiles .record-row .record-info{padding-block:9px}
+#dailyItems .record-info{padding-block:8px}
+#tiles{gap:6px}
+#recordPicker .pickerGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#recordPicker .pickerGrid button{padding:8px 4px;min-height:54px;gap:3px;flex-direction:row;flex-wrap:wrap}
+#recordPicker .pickerGrid .art{width:27px;height:27px}
+#recordPicker .pickerGrid small{width:100%}
+#recordPicker h3{margin:11px 0 7px}
+#dashboard .fold[aria-expanded=false]{min-height:44px}
+#dashboard{padding-bottom:4px}

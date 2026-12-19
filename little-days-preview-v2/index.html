@@ -270,11 +270,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=10"><link rel="stylesheet" href="./web/compare.css?compare=10"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=11"><link rel="stylesheet" href="./web/compare.css?compare=11"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><button type="button" id="babyAge" hidden onclick="toggleAge()"></button></p></div>
-<span class="version">1.0.72</span></div>
+<span class="version">1.0.73</span></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -341,7 +341,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
   <button id="navSettings" onclick="showPage('settings')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="m10 2-.7 2.3-2 .9L5 4.4 2.9 8l1.8 1.7v4.6L2.9 16 5 19.6l2.3-.8 2 .9.7 2.3h4l.7-2.3 2-.9 2.3.8 2.1-3.6-1.8-1.7V9.7L21.1 8 19 4.4l-2.3.8-2-.9L14 2z"/></svg>设置</button>
 </nav>
 </main>
-<div id="backdrop" class="modal-backdrop" onclick="if(event.target===this)closeSheet()"><section class="sheet"><div class="handle"></div><div class="sheet-head"><h2 id="formTitle"></h2><button class="close" onclick="closeSheet()">×</button></div><div id="formBody"></div></section></div><div id="toast" class="toast"></div>
+<div id="backdrop" class="modal-backdrop" onclick="if(event.target===this)closeSheet()"><section class="sheet"><div class="handle"></div><div class="sheet-head"><h2 id="formTitle"></h2><button class="close" aria-label="关闭" onclick="closeSheet()">×</button></div><div id="formBody"></div></section></div><div id="toast" role="status" class="toast"></div>
 <dialog class="pref-dialog" id="avatarOptions" aria-labelledby="avatarOptionsTitle"><h2 id="avatarOptionsTitle">宝宝头像</h2>
 <div class="avatar-options"><div class="avatar" data-avatar>☼</div><label class="photo-choice">选择照片<input type="file" accept="image/*" onchange="choosePhoto(this)"></label><button class="chip" id="resetAvatar" hidden onclick="if(storeAvatar(''))avatarOptions.close()">恢复默认</button></div><button class="chip" onclick="avatarOptions.close()">关闭</button></dialog>
 <dialog class="pref-dialog" id="profileEditor" aria-labelledby="profileTitle"><form id="profileForm">
@@ -1001,6 +1001,8 @@ function sleepActions(){
     document.getElementById('sleepManual').onclick=()=>openForm('sleep');
 }
 function openForm(k,existing=null,running=null){
+document.getElementById('toast').classList.remove('show');
+document.querySelector('.sheet').scrollTop=0;
 if(k==='sleep'||k==='tummy'){
     editingId=existing?.id||null;
     const sleep=k==='sleep', start=running||existing?.at||entryDate();
@@ -1013,7 +1015,7 @@ if(k==='sleep'||k==='tummy'){
             : '<div class="field"><label for="minutes">时长（分钟）</label><input type="number" min="0" step="any" id="minutes"></div>')+
         '<button class="save" id="saveActivity">'+(running?'结束并保存':existing?'保存修改':'保存记录')+'</button>'+(existing?'<button class="save delete-record" onclick="deleteRecord()">删除这条记录</button>':'');
     const minutes=document.getElementById('minutes'), position=document.getElementById('position');
-    if(minutes)minutes.value=existing?.minutes||'';
+    if(minutes){minutes.required=true;minutes.min='0.01';minutes.value=existing?.minutes||'';}
     const from=document.getElementById('eventTime'), to=document.getElementById('sleepEnd');
     if(running)from.disabled=true;
     const readTime=(input,original)=>original && localMinute(original)===input.value ? new Date(original) : new Date(input.value);
@@ -1039,6 +1041,7 @@ if(k==='sleep'||k==='tummy'){
     }
     document.getElementById('saveActivity').onclick=()=>{
         if(!from.value || (minutes && !minutes.reportValidity()))return;
+        if(new Date(from.value)>now()||(sleep&&new Date(to.value)>now()))return showToast('记录时间不能晚于现在');
         const duration=sleep?updateSleep():Number(minutes.value);
         if(sleep && !(duration>0))return;
         if(running){
@@ -1052,7 +1055,7 @@ if(k==='sleep'||k==='tummy'){
         const item={...existing,id:existing?.id||crypto.randomUUID(),type:k,at:readTime(from,start).toISOString(),minutes:duration,side:position?.value||''};
         if(sleep)delete item.endedAt;
         if(existing)records=records.map(r=>r.id===item.id?item:r);else records.push(item);
-        persist();closeSheet();selectDate(dateKey(item.at));
+        persist();closeSheet();selectDate(dateKey(item.at));showToast(existing?'已保存修改':'已添加记录');
     };
     document.getElementById('backdrop').classList.add('show');
     return;
@@ -1083,7 +1086,7 @@ if(k==='feed'){
 }else if(existing){
     document.querySelectorAll('[data-group="detail"]').forEach(x=>x.classList.toggle('selected',x.textContent===existing.detail));
 }
-if(existing?.endedAt || existing?.needsEnd){
+if(existing?.needsEnd){
     document.getElementById('eventTime').disabled=true;
     const day=document.getElementById('eventTimeDate');
     if(day)day.hidden=true;
@@ -1110,8 +1113,10 @@ function selected(group){return document.querySelector(`[data-group="${group}"].
 function timeValue(){return new Date(document.getElementById('eventTime')?.value||now()).toISOString()}
 function saveManual(){
 if(!document.getElementById('eventTime').value)return;
+if(new Date(document.getElementById('eventTime').value)>now())return showToast('记录时间不能晚于现在');
 const original=records.find(item=>item.id===editingId);
 const r={id:editingId||crypto.randomUUID(),type:currentKind,at:timeValue()};
+if(original&&localMinute(original.at)===localMinute(r.at))r.at=original.at;
 if(currentKind==='diaper') r.detail=selected('detail');
 if(currentKind==='feed'){
     const nursing=selected('method')==='母乳';
@@ -1123,10 +1128,11 @@ if(currentKind==='feed'){
     const bottleMilk=original?.method==='奶瓶'?original.milk:preferences.milk;
     r.milk=nursing?'母乳':(!bottleMilk || bottleMilk==='母乳'?'配方奶':bottleMilk);
     const value=document.getElementById('feedEnd').value;
-    const start=original?.endedAt||original?.needsEnd?original.at:r.at;
+    const start=original?.needsEnd?original.at:r.at;
     r.endedAt=null;
     if(value){
         const end=original?.endedAt && localMinute(original.endedAt)===value ? original.endedAt : new Date(value).toISOString();
+        if(Date.parse(end)>Date.now())return showToast('结束时间不能晚于现在');
         if(Date.parse(end)<Date.parse(start)){showToast('结束时间不能早于开始时间');return;}
         if(original?.needsEnd){
             const laterStarts=records.filter(item=>item.type==='feed' && item.at>start).map(item=>Date.parse(item.at));
@@ -1139,9 +1145,30 @@ if(currentKind==='feed'){
     }
 }
 if(editingId){
-records=records.map(x=>x.id===editingId?{...x,...r,at:x.endedAt||x.needsEnd?x.at:r.at}:x);editingId=null}else records.push(r);persist();closeSheet();showToast('已加入演示，刷新还原')}
+    if(original?.minutes&&original.endedAt)r.minutes=undefined;
+    records=records.map(x=>x.id===editingId?{...x,...r}:x);
+}else records.push(r);
+persist();closeSheet();selectDate(dateKey(r.at));showToast(original?'已保存修改':'已添加记录')
+}
 function closeSheet(){document.getElementById('backdrop').classList.remove('show');editingId=null;}
-function deleteRecord(){if(!editingId)return;if(confirm('删除这条记录？')){records=records.filter(r=>r.id!==editingId);editingId=null;persist();closeSheet();showToast('记录已删除')}}
+function deleteRecord(){
+    removeWithUndo(records.find(r=>r.id===editingId));
+}
+function removeWithUndo(record){
+    if(!record||!confirm('删除 '+dateKey(record.at)+' '+hm(record.at)+' 的这条记录？'))return;
+    const index=records.indexOf(record);
+    records.splice(index,1);
+    closeSheet();persist();showToast('记录已删除');
+    const undo=document.createElement('button');
+    undo.textContent='撤销';undo.id='undo';
+    undo.onclick=()=>{
+        records.splice(index,0,record);
+        persist();showToast('已恢复记录');
+    };
+    document.getElementById('toast').append(undo);
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>document.getElementById('toast').classList.remove('show'),5000);
+}
 function parseUtterance(text){let s=text.replace(/\s+/g,''),n=s.match(/(\d+(?:\.\d+)?)\s*(?:毫升|ml)/i),out=[];if(/喝|喂|奶/.test(s)){out.push({type:'feed',side:sideFromSpeech(s),method:(sideFromSpeech(s)||/母乳|亲喂/.test(s))?'母乳':'奶瓶',amount:n?Number(n[1]):0,milk:/配方|奶粉/.test(s)?'配方奶':(/母乳/.test(s)?'母乳':''),at:now().toISOString()})}let poop=/大便|便便|拉屎|臭臭/.test(s),pee=/小便|尿尿|嘘嘘/.test(s),diaper=/尿布|尿不湿|换片|换尿布/.test(s);if(poop||pee||diaper){let dry=/干爽|没尿|没有排泄|没有大小便/.test(s);out.push({type:'diaper',detail:poop&&pee?'都有':poop?'大便':pee?'小便':dry?'干爽':'未注明',at:now().toISOString()})}return out}
 const timerKey = 'little-days-active-feed';
 const breastfeedingKey = timerKey + '-breastfeeding';
@@ -1314,5 +1341,5 @@ function showToast(s){let e=document.getElementById('toast');e.textContent=s;e.c
 load();</script>
 <script src="./web/milestones.js"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/v2.js?compare=10"></script>
+<script src="./web/v2.js?compare=11"></script>
 </body></html>
