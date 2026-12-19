@@ -94,3 +94,28 @@ html.night{
 #toast{max-width:94vw;white-space:normal;overflow-wrap:anywhere;width:max-content}
 #dailyItems .record-copy,.custom-row .record-copy{display:flex;flex-direction:column;align-items:flex-start}
 .custom-row .record-heading{max-width:100%}
+
+/* Occasional activities and growth measurements */
+#activityGroup{margin-top:6px}
+#multiMeasure,#toggleActivities{margin-left:auto}
+#multiMeasure .line{width:16px}
+#activities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.activityTile{background:var(--white);border-radius:18px;padding:0 8px 7px}
+.activityTile button{display:flex;width:100%;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;background:none;border:0;padding:10px 0 8px;color:var(--text)}
+.activityTile b{font-size:.92rem;overflow-wrap:anywhere;max-width:100%}
+.activityTile small{font-size:.8rem;color:var(--muted)}
+.activityTile button[data-k]{background:var(--tone);border-radius:12px;min-height:40px;padding:0}
+.activityTile button:active{opacity:.65}
+.activityTile .art{width:34px;height:34px}
+#homeGrowth button>small:first-of-type{color:var(--green);font-weight:500}
+#multiForm label{border-radius:12px;margin:6px 0;gap:6px}
+#multiForm input{min-width:0;flex:1}
+#routineForm .routine-frequency label{font-size:.85rem;text-align:center}
+#routineForm .itemGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+#routineForm [hidden]{display:none}
+#routineForm #stylePreview{position:sticky;top:0;z-index:1;box-shadow:0 0 0 4px var(--paper)}
+#tiles .custom-row small{font-size:.83rem}
+.routine-link{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:12px 0;border:0;border-radius:15px;background:var(--green-light);color:var(--green);font:inherit;font-weight:600}
+.routine-link .line{width:17px;height:17px}
+#visibleItems h3{font-size:.92rem;margin:18px 0 4px}
+#routineForm .itemGrid label{min-width:0}
