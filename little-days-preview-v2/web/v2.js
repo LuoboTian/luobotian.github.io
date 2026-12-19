@@ -1108,14 +1108,15 @@ window.updatePreviewCards=rows=>{
             k==='tummy'?elapsed+'结束':minutes?'上次 '+elapsed:'刚刚记录';
         const sum=k==='sleep'||k==='tummy'?span(duration(list)).replace('小时','时'):
             isBottle(k)?list.reduce((s,x)=>s+(x.record.amount||0),0)+' ml':list.length+' 次';
-        const extra=k==='feed'&&last?.side?' · '+last.side:k==='sleep'?' · 入睡 '+list.filter(x=>!x.record.continued).length+' 次':k==='tummy'?' · '+list.length+' 次':'';
+        const lastCaption=k==='feed'&&last?.side?caption+' · '+last.side:caption;
+        const extra=k==='sleep'?' · 入睡 '+list.filter(x=>!x.record.continued).length+' 次':k==='tummy'?' · '+list.length+' 次':'';
         const detail=k==='sleep'?(today?'今日':'当日')+sum+extra.replaceAll(' ',''):(today?'今日 ':'当日 ')+sum+extra;
         const action=!today?'补记':timer?(k==='sleep'?'醒来':'结束'):timed.includes(k)?'开始':isBottle(k)?'记录':'记一次';
-        return recordRow(k,caption,detail,action,timer);
+        return recordRow(k,lastCaption,detail,action,timer);
     }).join('');
     for(const m of metrics.filter(x=>pinnedMetrics.includes(x.key))){
         const last=measurements(m,selectedDate).at(-1);
-        $('tiles').insertAdjacentHTML('beforeend',`<div class="record-row"><button class="record-info" data-measure="${m.key}">${icon(m.key)}<span><b>${m.name} ›</b><br><small>${last?last.value+' '+m.unit+' · ':''}${relativeTime(last,selectedDate)}</small></span></button><button class="record-action" data-measure="${m.key}">＋ 记录</button></div>`);
+        $('tiles').insertAdjacentHTML('beforeend',`<div class="record-row"><button class="record-info" data-measure="${m.key}">${icon(m.key)}<span><b>${m.name} ›</b><br><small>${last?last.value+' '+m.unit+' · ':''}${relativeTime(last,selectedDate)}</small></span></button><button class="record-action" data-add-measure="${m.key}">＋ 记录</button></div>`);
     }
     if(!$('tiles').children.length){
         $('tiles').innerHTML='<button class="routine-link" id="emptyCommon">＋ 添加常用事项</button>';
@@ -1129,8 +1130,7 @@ window.updatePreviewCards=rows=>{
 };
 for(const container of [$('tiles'),$('dailyItems'),$('live')]){
     container.onclick=e=>{
-        const metric=e.target.closest('[data-measure]')?.dataset.measure;
-        if(metric)return showMeasurement(metrics.find(m=>m.key===metric),selectedDate);
+        if(handleMeasureClick(e))return;
         const stats=e.target.closest('[data-stats]')?.dataset.stats;
         if(stats)return itemDetails(stats);
         const k=e.target.closest('[data-k]')?.dataset.k;
@@ -1236,10 +1236,12 @@ function growthTile(m,until){
     const series=measurements(m,until),last=series.at(-1),prev=series.at(-2);
     const diff=prev?Number((last.value-prev.value).toFixed(2)):null;
     const delta=diff===null?'':diff===0?'与上次相同':(diff>0?'↑ ':'↓ ')+Math.abs(diff)+' '+m.unit;
-    return `<button data-measure="${m.key}">
+    const recorded=last&&dateKey(last.at)===until;
+    return `<div class="growthTile"><button data-measure="${m.key}">
         <span>${icon(m.key)}${m.name}<i>›</i></span>
         <strong>${last?.value??'—'} <small>${m.unit}</small></strong>
-        <small>${delta}</small><small>${relativeTime(last,until)}</small></button>`;
+        <small>${delta}</small><small>${relativeTime(last,until)}</small></button>
+        <button data-add-measure="${m.key}" aria-label="${recorded?'修改':'记录'}${m.name}">${recorded?'修改':icon('plus')}</button></div>`;
 }
 // Day zero is the date of birth, regardless of the inclusive age label in the header.
 function growthCurve(m,series,focusDay){
@@ -1303,24 +1305,25 @@ function measuredOnly(m,series){
         ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" fill="#fffefa" stroke="#528264" stroke-width="2"><title>${caption(series[i])}</title></circle>`).join('')}</svg>
         <div><span>${caption(first)}</span><span>${series.length>1?caption(last):''}</span></div>`;
 }
-function showMeasurement(m,day){
+function showMeasurement(m,day,quick=false){
     const series=measurements(m);
     const existing=series.find(r=>dateKey(r.at)===day);
     const last=series.at(-1);
-    sheet(m.name+'详情',`<div class="measurement">
+    sheet(quick?(existing?'修改':'记录')+m.name:m.name+'详情',`<div class="measurement">
+        ${quick?`<p class="hint">${existing?'当天已有记录，保存后将更新原值':last?'最近测量 · '+shortDay(dateKey(last.at))+'　'+last.value+' '+m.unit:'首次测量'}</p>`:`
         <div class="panel"><div class="last-size">最近测量 <b>${last?last.value+' '+m.unit:'—'}</b></div>
-        <div class="growth-curve">${growthCurve(m,series,day)}</div></div>
+        <div class="growth-curve">${growthCurve(m,series,day)}</div></div>`}
         <form id="measureForm">
             <label>测量日期<input type="date" id="measureDay" required max="${dayAt(0)}" value="${day}"></label>
             <label>${m.key==='height'?'身长（卧位）':m.name}<input id="measureValue" type="number" inputmode="decimal" required step="0.01" min="0.01" placeholder="填写实测值" value="${existing?.value??''}">${m.unit}</label>
             <button class="save">${existing?'保存修改':'记录'+m.name}</button>
             ${existing?'<button type="button" id="removeMeasure">删除当天测量</button>':''}
         </form>
-        <h3>历史记录 <small>${series.length} 次</small></h3>
-        ${series.reverse().map(r=>`<button class="measure-history" data-date="${dateKey(r.at)}">${dateKey(r.at)}<b>${r.value} ${m.unit}</b> ›</button>`).join('')}
+        ${quick?'':`<h3>历史记录 <small>${series.length} 次</small></h3>
+        ${series.reverse().map(r=>`<button class="measure-history" data-date="${dateKey(r.at)}">${dateKey(r.at)}<b>${r.value} ${m.unit}</b> ›</button>`).join('')}`}
         </div>`);
     const date=$('measureDay');
-    date.onchange=()=>{if(date.value&&date.validity.valid)showMeasurement(m,date.value);};
+    date.onchange=()=>{if(date.value&&date.validity.valid)showMeasurement(m,date.value,quick);};
     document.querySelectorAll('.measure-history').forEach(btn=>btn.onclick=()=>showMeasurement(m,btn.dataset.date));
     function finish(message){
         closeSheet();persist();
@@ -1329,7 +1332,7 @@ function showMeasurement(m,day){
     }
     $('measureForm').onsubmit=e=>{
         e.preventDefault();
-        if(date.value!==day)return showMeasurement(m,date.value);
+        if(date.value!==day)return showMeasurement(m,date.value,quick);
         const value=$('measureValue').valueAsNumber;
         const saved=saveReading(m,day,value);
         finish('已更新'+m.name);if(!existing)window.previewSaved(saved);
@@ -1338,10 +1341,14 @@ function showMeasurement(m,day){
         removeWithUndo(existing);
     };
 }
-$('homeGrowth').onclick=e=>{
-    const key=e.target.closest('[data-measure]')?.dataset.measure;
-    if(key)showMeasurement(metrics.find(m=>m.key===key),selectedDate);
-};
+function handleMeasureClick(e){
+    const button=e.target.closest('[data-measure],[data-add-measure]');
+    if(!button)return false;
+    const {measure,addMeasure}=button.dataset;
+    showMeasurement(metrics.find(m=>m.key===(measure||addMeasure)),selectedDate,!!addMeasure);
+    return true;
+}
+$('homeGrowth').onclick=handleMeasureClick;
 window.editMeasurement=r=>showMeasurement(metrics.find(m=>m.key===r.metric),dateKey(r.at));
 $('milestonesView').insertAdjacentHTML('afterbegin',`
     <div class="heading"><h2>成长</h2><button id="addDay">${icon('plus')}添加大日子</button></div>
