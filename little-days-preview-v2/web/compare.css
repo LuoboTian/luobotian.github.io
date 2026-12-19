@@ -9,7 +9,6 @@
 .switcher{margin-bottom:8px}
 .blockTitle,#careToggle{display:flex;align-items:center;width:100%;font-weight:650;color:var(--ink);min-height:43px;font-size:.96rem;gap:9px}
 .blockTitle button,#careToggle span:last-child{font-size:.8rem;font-weight:500}
-.blockTitle #mode{border-radius:14px;background:var(--green-light);padding:0 10px;min-height:29px;font-weight:550}
 #settingsItems,#careToggle span:last-child{margin-left:auto;color:var(--green)}
 #settingsItems .line{width:17px}
 #dashboard [hidden]{display:none}
@@ -145,7 +144,6 @@ html.night{
 #dashboard .fold:not(#careToggle)[aria-expanded=false] small{margin-left:auto;color:var(--muted)}
 #dashboard section:has([aria-expanded=false].fold){border-bottom:1px solid var(--line)}
 #dashboard .meter{flex:none}
-#dashboard #mode{min-height:33px}
 #dashboard #growthContent #homeGrowth{margin-top:0}
 #recordsView.inHistory #viewBar #settingsItems{display:none}
 #dashboard [hidden],#recentEdit[hidden]{display:none}
@@ -203,7 +201,7 @@ html.night{
 #manageList .configRow:last-child{border:0}
 #manageList .configRow .art{width:34px;height:34px}
 #manageList .configRow i{font-style:normal;color:var(--muted);margin-left:auto}
-#manageList:not(.sorting) #visibleItems :is([data-move],[data-show],.grip),#manageList.sorting :is(details,#newRoutine,#layoutButton,#restoreItems,.configRow i,.hint:last-child),#hiddenList .configRow i{display:none}
+#manageList:not(.sorting) #visibleItems :is([data-move],[data-show],.grip),#manageList.sorting :is(details,#newRoutine,#layoutButton,#feedSettings,#restoreItems,.configRow i,.hint:last-child),#hiddenList .configRow i{display:none}
 #manageList.sorting .configRow [data-edit]{opacity:1}
 #manageList details{border-bottom:1px solid var(--line);margin-top:8px}
 #manageList summary{color:var(--green);font-weight:550;font-size:.91rem;padding:14px 0;cursor:pointer}
@@ -255,14 +253,11 @@ html.night{
 #toast.show #viewSaved{pointer-events:auto;background:none;border:0;color:#feebb6;padding:8px;font:inherit}
 .axisRow.justSaved{animation:revealEntry 2.5s ease-out}
 @keyframes revealEntry{from,40%{background:var(--tone)}to{background:transparent}}
-#commonGroup #feedingTotal{font-size:.8rem;padding-inline:5px}
 #commonGroup .fold{gap:4px}
 #tiles .record-heading{white-space:nowrap}
 #tiles .record-row.sleep .record-copy small{font-size:.72rem}
 .feedOption i{font-style:normal}
 @media(max-width:365px){
- #commonGroup #feedingTotal{font-size:.74rem;padding:0}
- #commonGroup #mode{padding:0 6px;font-size:.75rem}
  #tiles .record-heading b{font-size:.86rem}
  #tiles .record-copy small{font-size:.71rem}
 }
@@ -280,3 +275,10 @@ html.night{
 #homeGrowth [data-add-measure]{margin:0 8px 7px;min-height:42px;background:var(--green-light);color:var(--green);border-radius:12px;padding:0;font-size:.88rem;font-weight:560}
 #homeGrowth [data-add-measure] svg{width:21px;height:21px}
 #homeGrowth [data-add-measure]:active{opacity:.65}
+
+#manageList #feedSettings{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;margin-top:8px;padding:8px 14px;border-radius:14px;background:var(--white);color:var(--ink);font:inherit;font-size:.93rem;border:0}
+#manageList #feedSettings span{margin-left:auto;font-size:.8rem;color:var(--muted);max-width:68%;text-align:right}
+#manageList.sorting #feedSettings{display:none}
+#axisSummary{align-items:center}
+#axisSummary #feedingTotal{font:inherit;font-weight:600;color:var(--green);background:none;border:0;padding:0;min-height:44px;white-space:nowrap}
+@media(max-width:365px){.inHistory .day-stats{flex-wrap:wrap;gap:0 4px}#axisSummary{gap:0 4px;font-size:.72rem}.inHistory #week{font-size:.74rem;gap:1px}.inHistory #week .line{display:none}}
