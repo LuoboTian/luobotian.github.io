@@ -95,9 +95,8 @@ one('.timer-tools').insertAdjacentHTML('afterend',`
         <div id="homeGrowth" role="group" aria-label="生长测量"></div>
         <div class="tools"><button id="more">${icon('plus')}更多记录</button><button id="organize">${icon('edit')}自定义</button></div>
         <div class="routine-list" id="routines"></div>
-        <button id="rest" class="panel"></button>
-        <button id="week" class="panel">${icon('chart')}数据趋势<span id="bars">选指标与日期</span><i>›</i></button>
     </div>`);
+$('statsTitle').insertAdjacentHTML('afterend',`<button id="week">${icon('chart')}数据趋势 ›</button>`);
 $('organize').onclick=manageRoutines;
 $('quick').onclick=()=>switchView(false);
 $('history').onclick=()=>switchView(true);
@@ -297,6 +296,13 @@ window.editRoutineEntry=r=>logRoutine(routines.get(r.routineId)||{id:r.routineId
 function routineMenu(){
     openMenu();
     const menu=one('.entry-menu');
+    for(const m of metrics){
+        const button=document.createElement('button');
+        button.className='chip';
+        button.textContent=m.name;
+        button.onclick=()=>showMeasurement(m,selectedDate);
+        menu.insertBefore(button,menu.lastElementChild);
+    }
     for(const item of routines.values()){
         const button=document.createElement('button');
         button.className='chip';
@@ -350,8 +356,8 @@ function measures(){
     }
     return result;
 }
-function measureDay(rows,metric){
-    const relevant=rows.filter(({record:r})=>metric.kind?matches(metric.kind,r):r.type==='routine'&&r.routineId===trend.metric);
+function measureDay(rows,metric,key){
+    const relevant=rows.filter(({record:r})=>metric.kind?matches(metric.kind,r):r.type==='routine'&&r.routineId===key);
     if(!relevant.length)return null;
     if(metric.unit==='分钟')return relevant.some(x=>x.duration>0)?duration(relevant):null;
     if(metric.unit==='ml'){
@@ -362,14 +368,14 @@ function measureDay(rows,metric){
 }
 function showTrends(){
     const options=measures();
-    if(!options.has(trend.metric))trend.metric='feed';
+    if(!options.has(trend.metric))trend.metric='overview';
     const end=selectedDate>dayAt(0)?dayAt(0):selectedDate;
     if(trend.range){
         trend.to=end;
         trend.from=dateString(dateNumber(end)-trend.range+1);
     }
     sheet('数据趋势',`<div id="trends">
-        <label class="metric-select">统计项<select id="metricChoice">${[...options].map(([key,m])=>`<option value="${key}">${escapeHtml(m.title)}</option>`).join('')}</select></label>
+        <label class="metric-select">统计项<select id="metricChoice"><option value="overview">日常总览</option>${[...options].map(([key,m])=>`<option value="${key}">${escapeHtml(m.title)}</option>`).join('')}</select></label>
         <div class="periods">${[7,14,30,90,0].map(n=>`<button data-period="${n}">${n?n+'天':'自选'}</button>`).join('')}</div>
         <div id="dateRange"><input aria-label="开始日期" type="date" id="trendStart" max="${dayAt(0)}"><span>至</span><input aria-label="结束日期" type="date" id="trendEnd" max="${dayAt(0)}"></div>
         <div id="trendChart"></div></div>`);
@@ -403,13 +409,28 @@ function showTrends(){
         trend.from=from;trend.to=to;
         const metric=options.get(trend.metric);
         const count=dateNumber(to)-dateNumber(from)+1;
-        const points=[];
-        for(const [day,entries] of grouped){
-            if(day<from||day>to)continue;
-            const value=measureDay(timelineRows(entries),metric);
-            if(value!==null)points.push({day,value});
-        }
         const period=from.replaceAll('-','/')+' – '+to.replaceAll('-','/');
+        const daily=[...grouped].filter(([day])=>from<=day&&day<=to)
+            .map(([day,entries])=>({day,rows:timelineRows(entries)}));
+        function pointsFor(key){
+            return daily.map(({day,rows})=>({day,value:measureDay(rows,options.get(key),key)}))
+                .filter(point=>point.value!==null);
+        }
+        if(trend.metric==='overview'){
+            chart.innerHTML=`<p class="hint">${period} · 各项合计</p>
+                <div class="overview-list">${[...options].map(([key,m])=>{
+                    const data=pointsFor(key);
+                    const sum=data.reduce((n,p)=>n+p.value,0);
+                    const total=!data.length?'—':m.unit==='分钟'?span(sum):Number(sum.toFixed(1))+' '+m.unit;
+                    return `<button data-summary="${key}"><span>${escapeHtml(m.title)}<small>${data.length?'有记录 '+data.length+' 天':'无记录'}</small></span><b>${total}</b> ›</button>`;
+                }).join('')}</div><p class="hint">点一项查看这段时间的每日变化。身高、体重和头围请在首页分别查看。</p>`;
+            chart.querySelectorAll('[data-summary]').forEach(b=>b.onclick=()=>{
+                $('metricChoice').value=trend.metric=b.dataset.summary;
+                draw();one('.sheet').scrollTop=0;
+            });
+            return;
+        }
+        const points=pointsFor(trend.metric);
         if(!points.length){
             chart.innerHTML=`<p class="hint">${period}</p><div class="trend-empty">这段时间没有「${escapeHtml(metric.title)}」记录</div>`;return;
         }
@@ -418,19 +439,22 @@ function showTrends(){
         const number=v=>Number(v.toFixed(1));
         const unit=metric.unit;
         const fmt=v=>unit==='分钟'&&v>=60?span(Math.round(v)):number(v)+' '+unit;
+        const barValue=v=>unit==='分钟'?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):number(v);
         const x=day=>count===1?50:(dateNumber(day)-dateNumber(from)+0.5)/count*100;
         const width=Math.min(9,65/count);
         const selected=points.at(-1);
         chart.innerHTML=`<p class="hint">${period} · 有记录 ${points.length} 天</p>
             <div class="trend-summary"><div>合计<b>${fmt(total)}</b></div><div>日均（有记录）<b>${fmt(total/points.length)}</b></div></div>
             <div id="trendBars" role="group" aria-label="每日${escapeHtml(metric.title)}，单位${unit}">
-            ${points.map(({day,value})=>`<button data-day="${day}" aria-label="${day} ${fmt(value)}" style="left:${x(day)}%;width:${100/count}%;--bar:${width*count}%;--height:${value/max*85}%"><span>${count<=8?number(value):''}</span></button>`).join('')}</div>
+            ${points.map(({day,value})=>`<button data-day="${day}" aria-label="${day} ${fmt(value)}" style="left:${x(day)}%;width:${100/count}%;--bar:${width*count}%;--height:${value/max*85}%"><span>${count<=8?barValue(value):''}</span></button>`).join('')}</div>
             <div class="trend-labels ${count>7?'wide':''}">${Array.from({length:Math.min(count,7)},(_,i)=>dateString(dateNumber(from)+Math.round(i*(count-1)/Math.max(1,Math.min(count,7)-1)))).map(d=>`<span>${d.slice(5).replace('-','/')}</span>`).join('')}</div>
             <button id="trendDetail"></button>
-            <p class="hint">点柱子查看当天数据。空白日期无该项数据，不计入日均。${unit==='分钟'?'时长按开始日统计，只计已确认时长。':unit==='ml'?'仅合计填写了奶量的瓶喂记录。':trend.metric==='feed'?'喂奶次数包含瓶喂。':''}</p>`;
+            ${metric.kind==='sleep'?'<div id="sleepDetail"></div>':''}
+            <p class="hint">点柱子查看当天数据。空白日期无该项数据，不计入日均。${unit==='分钟'?'时长按开始日统计，只计已确认时长。柱顶数字为小时和分钟。':unit==='ml'?'仅合计填写了奶量的瓶喂记录。':trend.metric==='feed'?'喂奶次数包含瓶喂。':''}</p>`;
         function inspect(point){
             for(const btn of chart.querySelectorAll('[data-day]'))btn.setAttribute('aria-pressed',btn.dataset.day===point.day);
             $('trendDetail').innerHTML=`<span>${point.day}　${fmt(point.value)}</span>看时间轴 ›`;
+            if(metric.kind==='sleep')sleepStats(daily.find(d=>d.day===point.day).rows);
             $('trendDetail').onclick=()=>{closeSheet();selectDate(point.day);switchView(true);};
         }
         for(const btn of chart.querySelectorAll('[data-day]'))btn.onclick=()=>inspect(points.find(p=>p.day===btn.dataset.day));
@@ -438,7 +462,7 @@ function showTrends(){
     }
     draw();
 }
-$('week').onclick=showTrends;
+$('week').onclick=()=>{trend.metric='overview';showTrends();};
 function sleepStats(rows){
     const sleep=rows.filter(x=>x.record.type==='sleep');
     let light=0;
@@ -451,10 +475,8 @@ function sleepStats(rows){
         }
     }
     const total=duration(sleep),nap=Math.round(light/60000);
-    $('rest').innerHTML=`<b>睡眠分布</b><span>白天 ${span(nap)}</span><span>夜间 ${span(total-nap)}</span><i>›</i>`;
-    $('rest').onclick=()=>sheet('睡眠分布',`<p>${selectedDate} · 已记录 ${sleep.length} 次睡眠</p>
-        <p>白天小睡　${span(nap)}</p><p>夜间睡眠　${span(total-nap)}</p>
-        <p class="hint">演示按 06:00 至 18:00 划分白天，其余为夜间。已结束的睡眠归入开始日，跨时段拆分时长。</p>`);
+    $('sleepDetail').innerHTML=`<div><b>当天睡眠</b><span>白天 ${span(nap)}</span><span>夜间 ${span(total-nap)}</span></div>
+        <small>按入睡日统计，06:00–18:00 计为白天，跨时段拆分。</small>`;
 }
 function updateTimes(){
     document.querySelectorAll('[data-timer]').forEach(el=>{
@@ -483,9 +505,8 @@ window.updatePreviewCards=rows=>{
         const action=!today?'补记':timer?(k==='sleep'?'醒来':'结束'):timed.includes(k)?'开始':k==='bottle'?'记录':'记一次';
         return recordRow(k,caption,detail,action,timer);
     }).join('');
-    $('homeGrowth').innerHTML=metrics.map(m=>growthTile(m,selectedDate,true)).join('');
+    $('homeGrowth').innerHTML=metrics.map(m=>growthTile(m,selectedDate)).join('');
     renderRoutines();
-    sleepStats(rows);
     updateTimes();
 };
 for(const container of [$('tiles'),$('routines'),$('live')]){
@@ -534,15 +555,61 @@ function shortDay(day){
     if(day===dayAt(-1))return '昨天';
     return (day.slice(0,4)===dayAt(0).slice(0,4)?day.slice(5):day).replaceAll('-','/');
 }
-function growthTile(m,until,home){
+function growthTile(m,until){
     const last=measurements(m,until).at(-1);
     const stamp=last?shortDay(dateKey(last.at)):'还未记录';
     return `<button data-measure="${m.key}" aria-label="${m.name}详情，${last?last.value+' '+m.unit:''} ${stamp}">
-        <span>${home?icon(m.key):''}${m.name}${home?'<i>›</i>':''}</span>
+        <span>${icon(m.key)}${m.name}<i>›</i></span>
         <strong>${last?.value??'—'} <small>${m.unit}</small></strong>
         <small>${stamp}</small></button>`;
 }
-function growthCurve(m,series){
+// Day zero is the date of birth, regardless of the inclusive age label in the header.
+function growthCurve(m,series,focusDay){
+    const source=window.whoInfant?.[m.key];
+    const table=source?.[profile.gender];
+    const birth=dateNumber(profile.birthDate);
+    const age=r=>dateNumber(dateKey(r.at))-birth;
+    const focus=series.find(r=>dateKey(r.at)===focusDay)||series.at(-1);
+    const pointDay=focus?age(focus):dateNumber(dayAt(0))-birth;
+    const reason=!source?'参考表未加载':!table||!Number.isFinite(birth)?'请先在宝宝资料中填写性别和出生日期':
+        pointDay<0||pointDay>=table.length?'所选测量不在出生至 730 日龄内':'';
+    if(reason)return measuredOnly(m,series)+`<p class="hint">${reason}，仅展示实测数据。</p>`;
+    const valid=series.filter(r=>age(r)>=0&&age(r)<table.length);
+    const end=Math.min(table.length-1,Math.max(28,Math.ceil(Math.max(pointDay,...valid.map(age))/14)*14));
+    const samples=table.slice(0,end+1);
+    const values=valid.map(r=>r.value);
+    const lo=Math.floor(Math.min(...samples.map(row=>row[0]),...values));
+    const hi=Math.ceil(Math.max(...samples.map(row=>row[2]),...values));
+    const x=d=>+(32+272*d/end).toFixed(2);
+    const y=v=>+(137-118*(v-lo)/(hi-lo)).toFixed(2);
+    const line=col=>samples.map((row,d)=>x(d)+','+y(row[col]));
+    const measured=valid.map(r=>x(age(r))+','+y(r.value)).join(' ');
+    const ticks=[0,.5,1].map(t=>lo+t*(hi-lo));
+    const [low,mid,high]=table[pointDay];
+    const rounded=v=>v.toFixed(m.key==='weight'?2:1);
+    const title=m.key==='height'?'卧位身长':m.name;
+    const unit=m.unit;
+    return `<section class="growth-reference">
+        <div class="ref-heading"><span>WHO · ${profile.gender}宝宝 · ${title} (${unit})</span><a target="_blank" rel="noopener noreferrer" href="https://www.who.int/tools/child-growth-standards/standards/${source.source}">数据来源 ↗</a></div>
+        <svg viewBox="0 0 320 164" role="img" aria-label="${title}，从出生至 ${end} 日龄。浅色为第 3 至第 97 百分位，虚线为中位数，实线为宝宝实测值">
+            ${ticks.map(v=>`<path d="M32 ${y(v)}H304" stroke="#e1e6df"/><text x="26" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('')}
+            <polygon points="${line(0).concat(line(2).reverse()).join(' ')}" fill="#dcece0" fill-opacity=".9"/>
+            <polyline points="${line(1).join(' ')}" stroke="#678977" stroke-width="1.6" stroke-dasharray="4 4" fill="none"/>
+            <polyline points="${measured}" fill="none" stroke="#145d47" stroke-linejoin="round" stroke-width="2.5"/>
+            ${valid.map(r=>`<circle cx="${x(age(r))}" cy="${y(r.value)}" r="${r===focus?4.5:3}" fill="${r===focus?'#145d47':'#fffefa'}" stroke="#145d47" stroke-width="1.8"><title>${age(r)} 日龄 · ${r.value} ${unit}</title></circle>`).join('')}
+            ${[0,.25,.5,.75,1].map(r=>Math.round(end*r)).map(d=>`<text x="${x(d)}" y="157" text-anchor="${d===0?'start':d===end?'end':'middle'}">${d?d+' 天':'出生'}</text>`).join('')}
+        </svg>
+        <div class="ref-legend"><span>实测</span><span>中位数</span><span>P3–P97</span></div>
+        <div class="ref-value"><span>${pointDay?pointDay+' 日龄':'出生时'}${focus?' · 实测 '+focus.value+' '+unit:''}</span><b>参考 ${rounded(low)}–${rounded(high)} ${unit}</b></div>
+        <p class="ref-note">足月儿参考，未做早产校正。单次测量不能判断发育是否正常。</p>
+        ${valid.length!==series.length?'<p class="ref-note">超出 0–730 日龄的记录仅在历史列表中显示。</p>':''}
+        <details class="ref-guide"><summary>怎么看参考曲线？</summary>
+        <p>浅色带表示同日龄、同性别的 WHO 标准中第 3 至第 97 百分位。虚线是第 50 百分位，本次对应 ${rounded(mid)} ${unit}。中位数不是必须达到的目标。</p>
+        <p>适用于足月婴幼儿参考，按出生日为 0 天计算，未做早产校正。${m.key==='height'?'此阶段请记录平躺时量得的身长。':''}建议结合连续测量观察变化，有疑问请咨询儿保医生。</p></details>
+        </section>`;
+}
+
+function measuredOnly(m,series){
     if(!series.length)return '<p class="hint">还没有测量记录，记下第一次测量吧。</p>';
     const values=series.map(r=>r.value),low=Math.min(...values),high=Math.max(...values);
     const first=series[0],last=series.at(-1);
@@ -558,27 +625,16 @@ function growthCurve(m,series){
         ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" fill="#fffefa" stroke="#528264" stroke-width="2"><title>${caption(series[i])}</title></circle>`).join('')}</svg>
         <div><span>${caption(first)}</span><span>${series.length>1?caption(last):''}</span></div>`;
 }
-function plot(index){
-    $('metrics').innerHTML=metrics.map(m=>growthTile(m,dayAt(0),false)).join('');
-    [...$('metrics').children].forEach((b,i)=>{
-        b.setAttribute('aria-pressed',i===index);
-        b.onclick=()=>plot(i);
-    });
-    const m=metrics[index];
-    $('curve').innerHTML=growthCurve(m,measurements(m));
-    $('growthDetail').textContent=m.name+'详情 ›';
-    $('growthDetail').onclick=()=>showMeasurement(m,dayAt(0));
-}
 function showMeasurement(m,day){
     const series=measurements(m);
     const existing=series.find(r=>dateKey(r.at)===day);
     const last=series.at(-1);
     sheet(m.name+'详情',`<div class="measurement">
         <div class="panel"><div class="last-size">最近测量 <b>${last?last.value+' '+m.unit:'—'}</b></div>
-        <div class="growth-curve">${growthCurve(m,series)}</div></div>
+        <div class="growth-curve">${growthCurve(m,series,day)}</div></div>
         <form id="measureForm">
             <label>测量日期<input type="date" id="measureDay" required max="${dayAt(0)}" value="${day}"></label>
-            <label>${m.name}<input id="measureValue" type="number" inputmode="decimal" required step="0.01" min="0.01" placeholder="填写实测值" value="${existing?.value??''}">${m.unit}</label>
+            <label>${m.key==='height'?'身长（卧位）':m.name}<input id="measureValue" type="number" inputmode="decimal" required step="0.01" min="0.01" placeholder="填写实测值" value="${existing?.value??''}">${m.unit}</label>
             <button class="save">${existing?'保存修改':'记录'+m.name}</button>
             ${existing?'<button type="button" id="removeMeasure">删除当天测量</button>':''}
         </form>
@@ -589,7 +645,7 @@ function showMeasurement(m,day){
     date.onchange=()=>{if(date.value&&date.validity.valid)showMeasurement(m,date.value);};
     document.querySelectorAll('.measure-history').forEach(btn=>btn.onclick=()=>showMeasurement(m,btn.dataset.date));
     function finish(message){
-        closeSheet();persist();plot(metrics.indexOf(m));
+        closeSheet();persist();
         if($('recordsView').classList.contains('active')&&selectedDate!==day)selectDate(day);
         showToast(message);
     }
@@ -619,10 +675,7 @@ $('milestonesView').insertAdjacentHTML('afterbegin',`
     <button id="returnGrowth">${icon('back')}成长</button>
     <div id="appointments"><h3>大日子</h3><button id="allDays">全部事项 ›</button></div>`);
 $('milestonesView').insertAdjacentHTML('beforeend',`
-    <section id="development"><h3>生长发育 <button id="growthDetail"></button></h3>
-    <div class="panel"><div id="metrics"></div><div id="curve" class="growth-curve"></div></div>
-    <h3>成长瞬间</h3><div class="panel moments">${picture('baby')}<div><b>第一次对妈妈笑</b><small>${dayAt(-4)} · 午睡醒来，笑得眼睛都弯了。</small></div></div></section>`);
-plot(1);
+    <section id="development"><h3>成长瞬间</h3><div class="panel moments">${picture('baby')}<div><b>第一次对妈妈笑</b><small>${dayAt(-4)} · 午睡醒来，笑得眼睛都弯了。</small></div></div></section>`);
 function fullList(on){
     $('milestonesView').classList.toggle('full',on);
     if(!on)one('#milestoneFilters button')?.click();
@@ -855,7 +908,7 @@ for(const [id,key,text,page] of [['navRecords','home','首页','records'],['navM
 switchView(false);
 showPage('records');
 if(location.hash==='#growth')showMeasurement(metrics[1],selectedDate);
-if(location.hash==='#trends')showTrends();
+if(location.hash==='#trends')$('week').click();
 if(location.hash==='#custom')manageRoutines();
 if(location.hash==='#family'){
     showPage('settings');
