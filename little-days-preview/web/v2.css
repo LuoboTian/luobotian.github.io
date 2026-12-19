@@ -18,7 +18,7 @@ button{cursor:pointer}
 .inHistory .calendar-strip{width:auto;flex:1}
 .switcher,.tools,.choices,#live{display:flex;gap:6px;flex:none}
 .switcher{padding:4px;background:#e9eae3;border-radius:15px;margin-bottom:15px}
-.switcher button,.tools button,.panel,.choices button,#live button,.sort button,#personal button:not(.pref-row),#returnMe,#fromBaby{
+.switcher button,.tools button,.panel,.choices button,#live button,#personal button:not(.pref-row),#returnMe,#fromBaby{
     border:0;background:none;color:var(--green);font:inherit;padding:0
 }
 .switcher button,.choices button{flex:1;min-height:38px;border-radius:11px;font-size:.9375rem;color:#636a60}
@@ -45,13 +45,6 @@ button{cursor:pointer}
 .record-row button:active,.panel:active{opacity:.65}
 .custom-row{--tone:var(--white);--text:var(--ink)}
 .custom-row .record-caption{font-size:.82rem;color:#606a61}
-.custom-row .record-action{color:var(--green);background:var(--green-light)}
-#routines{padding:0}
-#routines .record-row+.record-row{border-top:1px solid var(--line)}
-#routines .record-row{border-radius:0}
-#routines .record-row:first-child{border-top-left-radius:17px;border-top-right-radius:17px}
-#routines .record-row:last-child{border-bottom-left-radius:17px;border-bottom-right-radius:17px}
-#routines .record-info{padding-block:10px}
 .hint{font-size:.8rem}
 @media(max-width:365px){
     .record-row{padding-right:10px;gap:5px}
@@ -71,11 +64,6 @@ button{cursor:pointer}
 .panel i,#personal i{font:20px/1 sans-serif;color:#8d9489}
 #live{flex-wrap:wrap}
 #live button{flex:1;padding:10px 6px;border-radius:13px;font-size:.84rem;margin-bottom:10px;font-variant-numeric:tabular-nums}
-.sort{display:flex;align-items:center;gap:5px}
-.sort button{width:44px;height:46px;font-size:20px}
-.sort button:first-of-type{margin-left:auto}
-.sort button:disabled{opacity:.3}
-.sort .art{width:30px}
 #toast:has(#undo).show{pointer-events:auto}
 #undo{border:0;color:#feebb6;background:none;margin-left:10px;font:inherit}
 .heading{display:flex;align-items:center;margin:20px 0 14px}
@@ -217,8 +205,7 @@ button{cursor:pointer}
 #routineForm .hint{line-height:1.6}
 #routineLog input{min-width:0;max-width:100%}
 #retireRoutine,#deleteRoutineLog{display:block;width:100%;color:#964835;margin-top:8px;font-size:.9rem}
-.sort,.chips .chip,.entry-menu .chip,#historyContent .day-row span{overflow-wrap:anywhere;min-width:0}
-.sort button{flex:none}
+.chips .chip,.entry-menu .chip,#historyContent .day-row span{overflow-wrap:anywhere;min-width:0}
 
 /* Metric and range selection */
 .metric-select,#trendDetail,.trend-labels,.periods,#dateRange:not([hidden]),.trend-summary{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -299,3 +286,56 @@ button{cursor:pointer}
 #sleepDetail small{display:block;font-size:.76rem;margin-top:7px;color:var(--muted)}
 #milestonesView:not(.full) .upcoming .ms-item:nth-child(n+3),#milestonesView:not(.full) .upcoming h3 span{display:none}
 #milestonesView:not(.full) .upcoming h3{margin:20px 0 10px}
+
+/* Item appearance and management */
+.record-row .record-heading b,.record-row .record-caption,#trendChart .trend-summary b,#trendChart [data-summary] b{color:var(--text)}
+#trendBars button,#trendDetail{color:var(--text)}
+#trendBars button:after{background:var(--text);opacity:.42}
+#trendBars button[aria-pressed=true]:after{background:var(--text);opacity:1}
+.configRow,.configRow button,#stylePreview,.itemGrid label{display:flex;align-items:center;justify-content:center}
+.configRow{border-bottom:1px solid var(--line);min-height:56px}
+.configRow button,#axisTools button,#axisTools select,.axisRow{font:inherit;border:0;background:none;color:inherit;min-height:44px;padding:0}
+.configRow button{min-width:34px;font-size:18px}
+.configRow button:disabled{opacity:.18}
+.configRow [data-edit]{flex:1;min-width:0;justify-content:flex-start;gap:7px;color:var(--text);font-size:.96rem;overflow-wrap:anywhere;text-align:left}
+.configRow [data-show]{color:var(--green);font-size:.85rem;min-width:42px}
+.configRow .art{background:var(--tone);border-radius:12px;padding:5px}
+.grip{touch-action:none;user-select:none;-webkit-user-select:none;padding:14px 8px;color:#737d76}
+.dropTarget{background:var(--tone)}
+#stylePreview{border-radius:16px;padding:10px;gap:10px;font-weight:600;margin-bottom:14px;overflow-wrap:anywhere}
+.itemGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:7px 0 16px}
+.itemGrid label{position:relative;height:44px;border-radius:12px}
+.itemGrid input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+.itemGrid label:has(:checked),.itemGrid label:focus-within{box-shadow:inset 0 0 0 2px var(--green);background:#eaf1eb}
+.itemGrid .art{width:32px;height:32px}
+.itemGrid i{width:26px;height:26px;border-radius:50%}
+.itemGrid input:checked+i:after{content:'✓';display:block;color:white;text-align:center;font-style:normal;line-height:26px}
+#recordsView:not(.inHistory) #axisTools,label:has(#sleepSplit){display:none}
+#axisTools{display:flex;align-items:center;gap:5px;font-size:.85rem;margin-bottom:6px;flex:none}
+#axisTools button,#axisTools select{padding:0 10px;background:#eaeae4;min-height:35px;border-radius:18px;min-width:0}
+#axisTools select{width:5em;padding:0 6px}
+#axisTools [aria-pressed=true],#axisTools select:has(option:checked:not([value=all])){background:var(--green);color:white}
+#axisTools #axisOrder{margin-left:auto;background:none;color:var(--green);font-weight:600;padding:0;white-space:nowrap}
+.axisRow{position:relative;width:100%;display:grid;grid-template-columns:62px 34px 1fr 9px;gap:8px;align-items:center;text-align:left;padding:9px 0;min-height:65px}
+.axisRow:active{background:var(--tone)}
+.axisRow time{font-size:1.23rem;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.axisRow i{display:grid;place-items:center;background:var(--tone);color:var(--text);border-radius:50%;height:34px}
+.axisRow:not(:last-child):after,.axisRow:not(:first-child):before{content:'';position:absolute;left:87px;background:#d7dcd5;width:1px;height:calc(50% - 17px)}
+.axisRow:after{bottom:0}.axisRow:before{top:0}
+.axisRow .art{width:25px;height:25px}
+.axisRow small{display:block;margin-top:4px;font-size:.79rem;color:#646d65;line-height:1.4;font-weight:400}
+.axisTitle{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.axisTitle b{color:var(--text);overflow-wrap:anywhere}
+.axisTitle span{font-size:.87rem}
+.axisRow em{font-style:normal;color:#929b92}
+.inHistory .day-stats>:not(#week,#axisSummary){display:none}
+.inHistory .day-stats{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 0;border:0;border-top:1px solid var(--line);border-radius:0;margin:6px 0 0;background:none}
+.inHistory #week{position:static;order:2;flex:none;padding:0}
+#axisSummary{font-size:.79rem;color:#515d54;overflow-wrap:anywhere}
+.inHistory #dayScroll{padding-bottom:0}
+@media(max-width:365px){
+    #axisTools{gap:3px;font-size:.78rem}
+    #axisTools button{padding:0 6px}
+    .axisRow time{font-size:1.1rem}
+    .configRow button{min-width:28px}
+}
