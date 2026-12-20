@@ -51,13 +51,30 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
     }
     function detail(m){
         const dlg=$('growthDetail'),body=$('detailBody'),done=m.status==='done';
-        const state={done:'已完成',skip:'已跳过',booked:'已预约',pending:'待预约'}[m.status];
+        const state={done:'已完成',skip:'已跳过',booked:'已预约',pending:'待确认'}[m.status];
         $('gDetailTitle').textContent=m.story?'成长瞬间':done?'记录详情':'安排详情';
         body.innerHTML='<small>'+esc(profile.name)+' · '+(m.story?age(m.day):state)+'</small><h2>'+esc(titleFor(m))+'</h2>';
         const field=(k,v)=>v?'<div><span>'+k+'</span><b>'+esc(v)+'</b></div>':'';
         body.innerHTML+='<section class="gFacts">'+field(done?'日期':m.status==='pending'?'参考日期':'预约日期',when(m,true))+
             field('地点',m.place)+field('剂次',m.dose)+
-            (done||m.status==='skip'?'':field('提醒',m.reminder==='off'?'不提醒':m.reminder==='0'?'当天 08:00':'前一天 20:00'))+'</section>';
+            (done||m.status==='skip'?'':field('提醒',m.reminder==='off'?'不提醒':m.reminder==='7'?'提前 7 天 08:00':m.reminder==='0'?'当天 08:00':'前一天 20:00'))+'</section>';
+        if(m.status==='pending'||m.status==='booked'){
+            const info=document.createElement('p');
+            info.className='reminderNote';
+            const d=new Date(m.day+'T12:00:00');
+            const offset=['0','1','7'].includes(m.reminder)?m.reminder:'1';
+            d.setDate(d.getDate()-Number(offset));
+            d.setHours(offset==='1'?20:8,0,0,0);
+            info.textContent=(m.status==='pending'?(m.day<today()?'已有记录？可按实际日期补记。':'日期仅供参考，确认后再按预约安排。'):'')+
+                (m.reminder==='off'?'':(d>now()?'提醒预览 · '+when({day:dateKey(d),time:offset==='1'?'20:00':'08:00'},true):'提醒时间已过，不补发。'));
+            body.append(info);
+        }
+        if(m.status==='pending'&&m.type==='vaccine'){
+            const hint=document.createElement('p');
+            hint.className='reminderNote';
+            hint.textContent='请核对既往剂次、接种证及当地门诊通知。';
+            body.append(hint);
+        }
         if(m.note){const note=document.createElement('p');note.textContent=m.note;body.append(note);}
         function action(kind){dlg.close();if(m.story)story(m);else edit(m,kind,true);}
         $('editDetail').onclick=()=>action('edit');
@@ -70,7 +87,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             m.pack.forEach(row=>{
                 const label=document.createElement('label'),box=document.createElement('input');
                 box.type='checkbox';box.checked=row.packed;
-                box.onchange=()=>{row.packed=box.checked;count();save();render();};
+                box.onchange=()=>{delete m.suggested;row.packed=box.checked;count();save();render();};
                 label.append(box,row.label);group.append(label);
             });
             body.append(group);
@@ -98,7 +115,7 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
                     $('filesContext').textContent=profile.name+' · '+m.title+' · '+m.day;
                     const draft=photoPicker($('fileDraft'),{photos:pics},submit);
                     submit.onclick=()=>{
-                        if(label==='预约凭证')m.photos=draft;else m.reports=draft;
+                        delete m.suggested;if(label==='预约凭证')m.photos=draft;else m.reports=draft;
                         save();panel.close();dlg.close();render();detail(m);
                     };
                     panel.showModal();watchEditor(panel);
@@ -129,6 +146,8 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
             const actions=document.createElement('div');
             actions.className='gActions';
             actions.innerHTML='<button id="gMove">'+(m.status==='booked'?'改期':m.status==='skip'?'重新预约':'确认预约')+'</button><button id="gFinish">标记完成</button>';
+            if(m.status==='pending'&&m.day<today())actions.lastChild.textContent='补记完成';
+            if(m.type==='other'&&m.status==='pending')actions.firstChild.textContent='确认日期';
             actions.firstChild.onclick=()=>action('move');
             actions.lastChild.onclick=()=>action('complete');
             body.append(actions);
@@ -178,27 +197,29 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
         $('growthAge').textContent=ageSummary(profile.birthDate);
         $('growthAvatar').replaceChildren(...[...document.querySelector('.baby .avatar').childNodes].map(n=>n.cloneNode(true)));
         const open=items.filter(m=>['pending','booked'].includes(m.status)).sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
-        const upcoming=open.find(m=>m.day>=today())||open.at(-1);
-        const late=open.filter(m=>m.day<today()).length;
-        const nearby=open.filter(m=>m!==upcoming&&m.day>=today()&&ordinal(m.day)-ordinal(today())<=7).slice(0,2);
+        const upcoming=open.find(m=>m.day>=today())||open.filter(m=>m.status==='booked').at(-1);
+        const late=open.filter(m=>m.status==='booked'&&m.day<today()).length;
+        const nearby=open.filter(m=>m!==upcoming&&m.day>=today()).slice(0,2);
         const done=items.filter(m=>m.status==='done'&&health(m));
         const stats=['vaccine','checkup','visit'].map(k=>[types[k][0],done.filter(m=>m.type===k).length])
             .filter(([,n])=>n).map(([label,n])=>label+' '+n+' 次').join(' · ');
         const hasPlans=items.some(m=>!m.story);
         const empty=hasPlans?'<button id="emptyPlan">暂无近期安排 <b>＋ 添加</b></button>':
-            '<button id="emptyPlan">'+calendar+'<span>按生日选择体检和疫苗节点</span><b>生成计划 ›</b></button>';
+            '<button id="emptyPlan">'+calendar+'<span>添加第一项安排</span><b>＋ 添加</b></button>';
         $('allDays').textContent=late?'待核对 '+late+' · 全部 ›':'全部安排 ›';
         hub.innerHTML=(upcoming?appointment(upcoming):empty)+
-            nearby.map((m,i)=>'<button class="gSoon" data-soon="'+i+'">'+icon(types[m.type][2])+'<span>'+esc(m.title)+'</span><small>'+when({day:m.day}).split('  ')[0]+' ›</small></button>').join('')+
+            nearby.map((m,i)=>'<button class="gSoon" data-soon="'+i+'">'+icon(types[m.type][2])+'<span>'+esc(m.title)+'</span><small>'+(m.status==='pending'?'预计 ':'')+when({day:m.day}).split('  ')[0]+' ›</small></button>').join('')+
+            '<button id="planEntry"><span>成长计划</span><small>'+(profile.growthPlan?.enabled?(profile.birthDate?'按生日自动生成':'待补生日'):'设置参考日期')+' ›</small></button>'+
             '<button data-link="health" id="archiveLink">'+archive+'<b>健康档案</b><small>'+(stats||'查看报告和接种记录')+'</small><i>›</i></button>'+
             '<div class="gHeading"><h3>成长足迹</h3><button id="storyAdd">'+album+'记瞬间</button></div>'+
             '<div class="gModes">'+Object.entries(modes).map(([key,title])=>'<button data-mode="'+key+'" aria-pressed="'+(mode===key)+'">'+title+'</button>').join('')+'</div><div id="gFeed"></div>';
         hub.querySelectorAll('[data-soon]').forEach(b=>b.onclick=()=>detail(nearby[b.dataset.soon]));
         if(upcoming){
             $('gDetails').onclick=()=>detail(upcoming);
-            $('gPack').onclick=()=>detail(upcoming);
+            $('gPack').onclick=()=>upcoming.status==='pending'?edit(upcoming,'move'):detail(upcoming);
             $('gDone').onclick=()=>edit(upcoming,'complete');
-        }else $('emptyPlan').onclick=hasPlans?()=>edit():showPlan;
+        }else $('emptyPlan').onclick=()=>edit();
+        $('planEntry').onclick=showPlan;
         $('archiveLink').onclick=()=>{
             window.archiveNav();archiveMode='all';$('milestonesView').classList.add('archive');drawArchive(items);
             document.querySelector('.diary-content').scrollTop=0;window.scrollTo(0,0);
@@ -229,10 +250,10 @@ function createGrowth({types,icon,check,calendar,when,countdown,missing,ordinal,
     }
     function appointment(m){
         const pending=m.status==='pending',packed=m.pack.length-missing(m.pack).length;
-        return '<div class="gNext"><button id="gDetails"><span>'+calendar+(pending?'待预约 · ':'')+countdown(m)+'<i>›</i></span>'+
-            '<strong>'+esc(m.title)+'</strong><time>'+(pending?'参考日期 · ':'')+when(m)+'</time>'+
+        return '<div class="gNext"><button id="gDetails"><span>'+calendar+(pending?'待确认 · ':'')+countdown(m)+'<i>›</i></span>'+
+            '<strong>'+esc(m.title)+'</strong><time>'+(pending?'预计 '+m.day.replaceAll('-',' / '):when(m))+'</time>'+
             (m.place||m.note?'<small>'+esc(m.place||m.note)+'</small>':'')+'</button>'+
-            '<div><button id="gPack">'+(m.pack.length?'出门清单 '+packed+'/'+m.pack.length:'准备物品')+' ›</button><button id="gDone">'+check+'标记完成</button></div></div>';
+            '<div><button id="gPack">'+(pending?(m.type==='other'?'确认日期':'确认预约'):m.pack.length?'出门清单 '+packed+'/'+m.pack.length:'准备物品')+' ›</button><button id="gDone">'+check+'标记完成</button></div></div>';
     }
 
     function photoPicker(host,item,saveButton,onChange){

@@ -32,7 +32,7 @@ const label = {feed:'母乳亲喂', sleep:'睡觉', stool:'大便', tummy:'练�
 let cards = Object.keys(label).slice(0,4);
 const dayAt = offset => { const d = now(); d.setDate(d.getDate()+offset); return dateKey(d); };
 const ago = minutes => new Date(Date.now()-minutes*60000).toISOString();
-profile = {name:'小沅', birthDate:dayAt(-40), gender:'女'};
+profile = {growthPlan:birthdayPlan.defaults(),name:'小沅', birthDate:dayAt(-40), gender:'女'};
 updateBabyIdentity();
 renderAvatar('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(picture('baby').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')));
 $('previewVersion').textContent=one('.version').textContent;
@@ -1945,7 +1945,7 @@ function makeTwin(copy){
         {type:'feed',method:'母乳',milk:'母乳',side:'左侧',at:ago(219),endedAt:ago(208)},
         {type:'measurement',metric:'weight',value:4.5,detail:'体重 4.5 kg',at:ago(1500)}
     ];
-    return {preferences:{...defaultPreferences},profile:{name:'小满',gender:'男',birthDate:profile.birthDate},localStorage:diary,
+    return {preferences:{...defaultPreferences},profile:{growthPlan:birthdayPlan.defaults(),name:'小满',gender:'男',birthDate:profile.birthDate},localStorage:diary,
         records:entries.map((r,i)=>({...r,id:'twin-sample-'+i})),relatives:[],config,
         order:[...layout.order],folded:new Set(layout.folded)};
 }
@@ -2204,7 +2204,7 @@ function changeScene(next,copy=true){
     let state=scenes.get(next);
     if(!state){
         const first=scenes.get('single').group[0];
-        const little={profile:{name:'小沅',gender:'女',birthDate:dayAt(-40)},records:structuredClone(sampleDiary),
+        const little={profile:{growthPlan:birthdayPlan.defaults(),name:'小沅',gender:'女',birthDate:dayAt(-40)},records:structuredClone(sampleDiary),
             relatives:[],preferences:{...defaultPreferences},localStorage:previewStorage(),config:structuredClone(first.config),order:[...first.order],folded:new Set(first.folded)};
         const group=[little];
         if(next==='twins'){
@@ -2213,12 +2213,12 @@ function changeScene(next,copy=true){
             group.push(twin);
         }else{
             const today=now();today.setFullYear(today.getFullYear()-3);
-            const big={...little,profile:{name:'小沅',gender:'女',birthDate:dateKey(today)},records:[
+            const big={...little,profile:{growthPlan:birthdayPlan.defaults(),name:'小沅',gender:'女',birthDate:dateKey(today)},records:[
                 {id:'older-sleep',type:'sleep',at:ago(185),minutes:72},
                 {id:'older-height',type:'measurement',metric:'height',value:96,at:ago(1440),detail:'身高 96 cm'}],
                 config:structuredClone(backupDefaults),localStorage:previewStorage(),relatives:[],preferences:{...defaultPreferences},folded:new Set(['care']),order:[...defaultOrder]};
             big.config.cards=['sleep','stool',...activities.map(a=>a[0])];
-            little.profile={name:'小满',gender:'男',birthDate:dayAt(-42)};
+            little.profile={growthPlan:birthdayPlan.defaults(),name:'小满',gender:'男',birthDate:dayAt(-42)};
             group.splice(0,1,big,little);
         }
         const saved=recall(next+'Default')??(next==='twins'?recall('twinView'):null);
@@ -2272,9 +2272,11 @@ function newBaby(){
         <div class="field"><label for="childBirth">出生日期</label><input id="childBirth" type="date" required max="${dayAt(0)}"></div>
         <div class="field"><label for="childGender">性别</label><select id="childGender"><option value="">暂不填写</option><option>女</option><option>男</option></select></div>
         <div class="field"><label for="childHome">首页默认显示</label><select id="childHome"><option value="new">新宝宝</option>${familyOptions()}</select></div>
+        <div class="planOptions" id="childPlan"></div>
         <label class="copyLayout"><input type="checkbox" id="childCopy">沿用${childName(currentChild)}的首页布局</label>
         <p class="hint">仅复制分组顺序和折叠状态。记录与计时独立，刷新前请先导出备份。</p>
         <div class="editActions"><button class="save">添加宝宝</button></div></form>`);
+    const readPlan=birthdayPlan.fields($('childPlan'),$('childBirth'));
     let photo=null;
     const save=one('#newChildForm .save'),preview=one('#childPhoto img'),changed=$('photoChanged');
     one('#childPhoto input').onchange=async e=>{
@@ -2298,7 +2300,7 @@ function newBaby(){
         const birthDate=$('childBirth').value;
         if(children.some(c=>c.profile.name===name&&c.profile.birthDate===birthDate))return showToast('已存在相同昵称和生日的宝宝');
         const id=children.length;
-        const info={name,birthDate,gender:$('childGender').value,previewId:crypto.randomUUID()};
+        const info={name,birthDate,growthPlan:readPlan(),gender:$('childGender').value,previewId:crypto.randomUUID()};
         children.push({profile:info,records:[],preferences:{...defaultPreferences},localStorage:previewStorage(),
             config:structuredClone(backupDefaults),order:[...defaultOrder],folded:new Set(['activity','growth']),relatives:[]});
         if(photo)children[id].localStorage.setItem(avatarKey,photo);
@@ -2315,6 +2317,7 @@ function initChildren(){
     $('addBaby').onclick=newBaby;
     children[0]=captureChild();
     sampleDiary=structuredClone(records);
+    window.planPeers=()=>activeIds().filter(i=>i!==currentChild&&profile.birthDate&&children[i].profile.birthDate===profile.birthDate).map(i=>children[i].profile);
     $('archiveBaby').onclick=archiveBaby;
     $('pastBabies').onclick=e=>{
         const btn=e.target.closest('[data-profile]');
@@ -2464,6 +2467,7 @@ const openImport=diaryTransfer({
     session:()=>({currentChild,viewChild,families:children.map(c=>c.relatives)}),
     apply(data,context){
         const diaries=data.children.map(hydrate);
+        const offer=data.version===1&&!context&&!diaries[0].profile.growthPlan;
         if(context)diaries.forEach((d,i)=>d.relatives=context.families[i]);
         importedPreview=true;draftSpace=crypto.randomUUID();
         filter='all';
@@ -2484,8 +2488,32 @@ const openImport=diaryTransfer({
         selectDate(dayAt(0));switchView(false);
         if($('settingsView').classList.contains('active'))mine(prefs);
         else showPage('records');
+        if(offer)setTimeout(()=>{
+            if(profile===diaries[0].profile&&confirm('已保留旧日记。要按宝宝生日设置成长计划吗？也可稍后在「成长」里开启。'))milestones.planSettings();
+        },100);
     }
 });
+if($('onboard')){
+    const empty=info=>{
+        importedPreview=true;
+        draftSpace='intro';
+        const config=structuredClone(backupDefaults);
+        config.cards=[...(info.cards||['feed','sleep','stool','tummy']),...activities.map(a=>a[0])];
+        const child={profile:{name:info.profile?.name||'宝宝',birthDate:info.profile?.birthDate||'',
+            gender:info.profile?.gender||'',growthPlan:info.plan||birthdayPlan.defaults()},
+            config,records:[],localStorage:previewStorage(),relatives:[],preferences:{...defaultPreferences},
+            order:[...defaultOrder],folded:new Set(['activity','growth'])};
+        children.splice(0,children.length,child);twins=false;homeDefault=viewChild=0;
+        milestones.restore([[]]);
+        switchChild(0,true);drawFamily();drawChildren();milestones.render();
+        selectDate(dayAt(0));switchView(false);showPage('records');
+        $('nickname').textContent='我';
+    };
+    empty({});sampleDiary=[];
+    $('sceneMenu').hidden=$('pickScene').hidden=true;
+    if(location.hash!=='#settings'&&new URLSearchParams(location.search).get('scene')!=='empty')
+        startOnboarding({today:dayAt(0),picture,label,theme,finish:empty,openImport});
+}
 if(location.hash==='#settings')openPreferences();
 if(location.hash==='#milestones')$('navMilestones').click();
 if(location.hash==='#growth')showMeasurement(metrics[1],selectedDate);
