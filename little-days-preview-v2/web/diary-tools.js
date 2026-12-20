@@ -65,6 +65,9 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
     function validateDiary(d,legacy){
         check(obj(d)&&obj(d.profile)&&text(d.profile.name)&&(!d.profile.birthDate||day(d.profile.birthDate))&&
             text(d.profile.birthDate)&&['男','女',''].includes(d.profile.gender));
+        const plan=d.profile.growthPlan;
+        if(plan!=null)check(obj(plan)&&typeof plan.enabled==='boolean'&&typeof plan.celebrate==='boolean'&&
+            Array.isArray(plan.excluded)&&plan.excluded.every(id));
         check(d.profile.previewId==null||id(d.profile.previewId));
         check(d.avatar==null||text(d.avatar)&&/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(d.avatar));
         check(obj(d.timers)&&['','左侧','右侧'].includes(d.timers.side)&&obj(d.preferences)&&text(d.preferences.method)&&text(d.preferences.milk));
@@ -103,6 +106,7 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
         check(unique(d.order)&&d.order.length===4&&d.order.every(k=>layouts.includes(k))&&unique(d.folded)&&d.folded.every(k=>layouts.includes(k)));
         check(Array.isArray(d.milestones)&&unique(d.milestones.map(x=>x?.id)));
         for(const m of d.milestones){
+            check(m.suggested==null&&(!m.template||id(m.template)));
             check(text(m.id)&&text(m.title)&&day(m.day)&&clock(m.time)&&['visit','vaccine','checkup','other'].includes(m.type));
             check(['booked','done','pending','skip'].includes(m.status)&&Array.isArray(m.pack)&&m.pack.every(x=>text(x.label)));
             check(m.beforeDone==null||obj(m.beforeDone)&&day(m.beforeDone.day)&&clock(m.beforeDone.time)&&['pending','booked','skip'].includes(m.beforeDone.status)&&typeof m.beforeDone.auto==='boolean');
@@ -210,7 +214,7 @@ function diaryTransfer({sheet,read,apply,defaults,symbols,canUseTwins,activeInde
                 dest.records.push(r);added++;
             }
             for(const m of src.milestones){
-                if(dest.milestones.some(x=>x.id===m.id)){skipped++;continue;}
+                if(dest.milestones.some(x=>x.id===m.id||m.template&&x.template===m.template)){skipped++;continue;}
                 dest.milestones.push(m);added++;
             }
             for(const item of src.config.items){

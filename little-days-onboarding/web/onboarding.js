@@ -30,11 +30,12 @@ function startOnboarding({today, picture, label, theme, finish, openImport}){
                 ${picture(t.symbol)}<span>${label[key]}</span><i aria-hidden="true">✓</i></label>`;
         }).join('')}</div></fieldset>`).join('');
     const birth=$('introBirth');
+    const readPlan=birthdayPlan.fields($('introPlan'),birth);
     birth.max=today;
     birth.oninput=()=>$('birthDisplay').textContent=birth.value?birth.value.replaceAll('-',' / '):'选择日期 ›';
     function commit(data){
         dialog.close();
-        finish(data);
+        finish({...data,plan:readPlan()});
     }
     $('introBack').onclick=()=>show(0);
     $('introSkip').onclick=()=>commit({profile:dialog.dataset.step==='1'?draft:null});

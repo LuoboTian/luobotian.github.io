@@ -256,11 +256,11 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
 #textSize{margin-left:auto;color:var(--muted);font:inherit;border:0;background:transparent;text-align:right;min-height:44px}
 </style>
 <link rel="stylesheet" href="./web/milestones.css">
-<link rel="stylesheet" href="./web/v2.css?compare=25"><link rel="stylesheet" href="./web/compare.css?compare=25"><link rel="stylesheet" href="./web/diary-tools.css?v=25"><link rel="stylesheet" href="./web/growth.css?v=30"><link rel="stylesheet" href="./web/polish.css?v=30"></head>
+<link rel="stylesheet" href="./web/v2.css?compare=25"><link rel="stylesheet" href="./web/compare.css?compare=25"><link rel="stylesheet" href="./web/diary-tools.css?v=25"><link rel="stylesheet" href="./web/growth.css?v=31"><link rel="stylesheet" href="./web/polish.css?v=31"><link rel="stylesheet" href="./web/birthday-plan.css?v=31"></head>
 <body><main class="device"><div class="diary-content">
 <div class="baby"><div class="avatar" data-avatar>☼</div>
 <div class="identity"><h1 id="babyTitle">宝宝的成长日记</h1><p><button type="button" class="birthday-link" id="setBirthDate" onclick="openCalendar('birthday')">设置出生日期</button><span id="babyAge" hidden></span></p></div>
-<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.10</button></div>
+<button class="version" id="sceneMenu" aria-label="切换演示场景">1.1.11</button></div>
 <section id="recordsView" class="page active">
 <div id="incoming" class="banner"></div>
 <div class="diary-tools">
@@ -288,7 +288,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
     <h2 id="milestoneTitle">全部安排</h2>
     <button id="newMilestone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>添加</button>
   </header>
-  <button id="planShortcut">按生日选择体检和疫苗计划 ›</button>
+  <button id="planShortcut">成长计划设置 ›</button>
   <div id="planStates" role="group" aria-label="按进度筛选"></div>
   <div id="milestoneFilters" aria-label="按类型筛选" role="group"></div>
   <div id="milestoneList"></div><section id="medicalArchive"></section>
@@ -367,8 +367,18 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
     <button id="writeStory"><b>记录成长瞬间</b><small>写下第一次，留住照片和当时的月龄</small></button>
     <button id="writeMilestone"><b>新增安排</b><small>预约体检、接种、复诊或其他活动</small></button>
     <button id="logPast"><b>补记已完成事项</b><small>记录实际日期、结果和照片</small></button>
-    <button id="createPlan"><b>按生日生成参考计划</b><small>选择体检和疫苗节点，确认后再添加</small></button>
+    <button id="manualPlan"><b>选择参考节点</b><small>单独添加或调整参考日期</small></button>
+    <button id="createPlan"><b>成长计划设置</b><small>按生日生成疫苗、体检和可选纪念日</small></button>
   </div>
+</dialog>
+<dialog id="planSettings" class="ms-panel" aria-labelledby="settingsHeading">
+  <header><h2 id="settingsHeading">成长计划</h2><button data-close aria-label="关闭">×</button></header>
+  <button id="referenceBirth" class="ms-date">出生日期<span></span></button>
+  <div id="settingsPlan" class="planOptions"></div>
+  <div id="previewNodes" aria-live="polite"></div>
+  <p>0–6 岁部分参考节点。疫苗品种和剂次可能不同，请核对接种证及当地门诊通知。体检以儿保安排为准。<a target="_blank" rel="noopener" href="https://www.ndcpa.gov.cn/jbkzzx/c100013/common/content/content_2073002930292035584.html">国家说明</a> · <a target="_blank" rel="noopener" href="https://dghb.dg.gov.cn/zsjg/dzsjbyfkzzx/jkzt/mygh/ymjzxgzs/content/post_4543026.html">月龄示例</a> · <a target="_blank" rel="noopener" href="https://www.nhc.gov.cn/ewebeditor/uploadfile/2017/04/20170417104506514.pdf#page=33">体检参考</a></p>
+  <p>仅预览提醒，不会发送通知。关闭自动计划会隐藏未操作的参考节点，已编辑的安排和记录保留。</p>
+  <div class="editActions"><button class="save" id="savePlanSettings">保存计划</button></div>
 </dialog>
 <dialog id="milestonePlan" class="ms-panel" aria-labelledby="planHeading">
   <header><h2 id="planHeading">参考计划</h2><button type="button" data-close aria-label="关闭">×</button></header>
@@ -391,7 +401,7 @@ html[data-size="system"]{font-size:100%;-webkit-text-size-adjust:auto}
       <label id="placeField">地点<input id="place" maxlength="80" placeholder="选填"></label>
     </div>
     <div class="ms-fields" id="reminderFields">
-      <label>提醒<select id="reminderWhen"><option value="1">前一天 20:00</option><option value="0">当天 08:00</option><option value="off">不提醒</option></select></label>
+      <label>提醒<select id="reminderWhen"><option value="7">提前 7 天 08:00</option><option value="1">前一天 20:00</option><option value="0">当天 08:00</option><option value="off">不提醒</option></select></label>
       <div id="reminderPreview" role="status"></div>
     </div>
     <details id="checkReadings"><summary>同时记录生长测量</summary><div class="ms-fields"></div><p>同一天的数值会同步到首页，留空保留原记录。</p></details>
@@ -888,7 +898,7 @@ function chooseCalendarDay(day,confirm=false){
         try{localStorage.setItem(PROFILE_KEY,JSON.stringify(next));}
         catch{showToast('生日保存失败，请检查存储空间');return;}
         profile=next;
-
+        milestones.render();
         fillSettings();
         updateBabyIdentity();
     }else if(milestoneCalendar){
@@ -1338,10 +1348,11 @@ function writeDiaryValues(values, failureMessage){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function showToast(s){if(window.twinName && /记录|已开始|已保存|已完成|已更新|喂养已结束/.test(s))s=window.twinName+' · '+s;let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2200)}
 load();</script>
-<script src="./web/edit-guard.js?v=30"></script>
-<script src="./web/growth.js?v=30"></script>
-<script src="./web/milestones.js?compare=30"></script>
+<script src="./web/edit-guard.js?v=31"></script>
+<script src="./web/birthday-plan.js?v=31"></script>
+<script src="./web/growth.js?v=31"></script>
+<script src="./web/milestones.js?compare=31"></script>
 <script src="./web/who-infant.js"></script>
-<script src="./web/diary-tools.js?v=30"></script>
-<script src="./web/v2.js?compare=30"></script>
+<script src="./web/diary-tools.js?v=31"></script>
+<script src="./web/v2.js?compare=31"></script>
 </body></html>
